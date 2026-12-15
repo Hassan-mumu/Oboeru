@@ -12,9 +12,15 @@ from dotenv import load_dotenv
 from pydantic import BaseModel
 from typing import List, Dict, Any, Optional
 
-# Imports de tes services
+# Imports des services
 from services.tts_services import generer_audio_mot
 from services.audio_mixer import assembler_paire_audio, creer_piste_complet
+
+# Imports base de données
+from database import engine, Base
+import models  # Enregistre les 10 tables auprès de Base.metadata
+
+Base.metadata.create_all(bind=engine)
 
 load_dotenv()
 
