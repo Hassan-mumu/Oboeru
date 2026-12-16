@@ -1,0 +1,18 @@
+version: '3.8'
+
+services:
+  db:
+    image: postgres:15-alpine
+    container_name: oboeru_postgres
+    restart: always
+    environment:
+      POSTGRES_USER: 
+      POSTGRES_PASSWORD: oboeru_password
+      POSTGRES_DB: oboeru_db
+    ports:
+      - "5432:5432"
+    volumes:
+      - oboeru_pg_data:/var/lib/postgresql/data
+
+volumes:
+  oboeru_pg_data:
