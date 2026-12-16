@@ -7,7 +7,7 @@ load_dotenv()
 
 from database import Base, engine
 import models  
-# from routes.auth import router as auth_router
+from routes.auth import router as auth_router
 from routes.generation import router as generation_router
 from routes.importation import router as importation_router
 
@@ -30,4 +30,4 @@ app.add_middleware(
 # Branchement des routes par domaine
 app.include_router(importation_router)
 app.include_router(generation_router)
-# app.include_router(auth_router)
+app.include_router(auth_router)
