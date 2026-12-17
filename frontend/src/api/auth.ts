@@ -1,0 +1,26 @@
+import { RegisterPayload, UserResponse } from "@/src/types/auth";
+
+const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
+
+export async function registerUser(payload: RegisterPayload): Promise<UserResponse> {
+
+    const response = await fetch(`${API_BASE_URL}/api/auth/register`, {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        credentials: "include",
+        body: JSON.stringify(payload)
+    });
+
+    const data = await response.json();
+
+
+    if (!response.ok) {
+        let message = "Erreur lors de l'inscription"  
+        if (typeof data.detail === "string") {
+                message = data.detail;
+        }
+        throw new Error(message) 
+    }
+
+    return data ;
+}
