@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { registerUser } from "@/src/api/auth";
+import { User, Mail, Lock, Eye, EyeOff } from "lucide-react";
 
 export default function RegisterForm() {
     const router = useRouter();
@@ -44,67 +45,70 @@ export default function RegisterForm() {
     }
 
     return (
-        <form onSubmit={handleSubmit} className="space-y-4">
-        {error && (<p className="text-red-600">{error}</p>)}
-        <div>
-
-            <label htmlFor="nomComplet" className="block text-sm font-medium text-gray-700">
-            Nom complet (facultatif)
-            </label>
-            <input
-                id="nomComplet"
-                type="text"
-                value={nomComplet}
-                onChange={(e)=> setNomComplet(e.target.value)} 
-            />
-            
+    <form onSubmit={handleSubmit} className="space-y-4">
+      {error && (
+        <div className="rounded-lg bg-red-50 border border-red-200 p-3 text-sm text-red-600 text-center">
+          {error}
         </div>
+      )}
 
-        <div>
-            <label htmlFor="email" className="block text-sm font-medium text-gray-700">
-            Adresse e-mail
-            </label>
-            <input
-                id="email"
-                type="email"
-                value={email}
-                required
-                onChange={(e) => setEmail(e.target.value)}
-            />
-        </div>
+      <div className="relative">
+        <User className="w-5 h-5 text-gray-500 absolute left-3 top-1/2 -translate-y-1/2" />
+        <input
+          id="nomComplet"
+          type="text"
+          placeholder="Nom complet"
+          value={nomComplet}
+          onChange={(e) => setNomComplet(e.target.value)}
+          className="w-full rounded-lg border border-gray-400 bg-slate-50 py-2.5 pl-10 pr-4 text-gray-900 placeholder-gray-400 focus:border-[#2A5B45] focus:outline-none focus:ring-1 focus:ring-[#2A5B45]"
+        />
+      </div>
 
-        <div>
-            <label htmlFor="motDePasse" className="block text-sm font-medium text-gray-700">
-            Mot de passe
-            </label>
-            <div className="relative">
-                <input
-                    id="motDePasse"
-                    type={showPassword ? "text" : "password" }
-                    value={motDePasse}
-                    required
-                    onChange={(e) => setMotDePasse(e.target.value)}
+      <div className="relative">
+        <Mail className="w-5 h-5 text-gray-500 absolute left-3 top-1/2 -translate-y-1/2" />
+        <input
+          id="email"
+          type="email"
+          required
+          placeholder="Adresse e-mail"
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+          className="w-full rounded-lg border border-gray-400 bg-slate-50 py-2.5 pl-10 pr-4 text-gray-900 placeholder-gray-400 focus:border-[#2A5B45] focus:outline-none focus:ring-1 focus:ring-[#2A5B45]"
+        />
+      </div>
 
-                />
-                <button 
-                    type="button"
-                     onClick={() => setShowPassword(!showPassword)}
-                     >{showPassword ? "Masquer" : "Afficher"} 
-                </button>
-
-            </div>
-        </div>
+      <div className="relative">
+        <Lock className="w-5 h-5 text-gray-500 absolute left-3 top-1/2 -translate-y-1/2" />
+        <input
+          id="motDePasse"
+          type={showPassword ? "text" : "password"}
+          required
+          placeholder="Mot de passe"
+          value={motDePasse}
+          onChange={(e) => setMotDePasse(e.target.value)}
+          className="w-full rounded-lg border border-gray-400 bg-slate-50 py-2.5 pl-10 pr-10 text-gray-900 placeholder-gray-400 focus:border-[#2A5B45] focus:outline-none focus:ring-1 focus:ring-[#2A5B45]"
+        />
         <button
-            type="submit"
-            disabled={isLoading}
-            >
-                {isLoading ? "Création en cours..." : "Créer mon compte"}
+          type="button"
+          onClick={() => setShowPassword(!showPassword)}
+          aria-label={showPassword ? "Masquer le mot de passe" : "Afficher le mot de passe"}
+          className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500 hover:text-gray-800 cursor-pointer"
+        >
+          {showPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
         </button>
+      </div>
 
+      <button
+        type="submit"
+        disabled={isLoading}
+        className="w-full rounded-lg bg-[#2A5B45] py-2.5 font-medium text-white transition hover:bg-[#224a38] disabled:opacity-50 cursor-pointer"
+      >
+        {isLoading ? "Création en cours..." : "Créer mon compte"}
+      </button>
 
-        <div >
-            {"En créant un compte, vous acceptez nos conditions d'utilisation et notre politique de confidentialité."}
-        </div>
-        </form>
-    );
+      <p className="text-center text-xs text-gray-500 pt-1">
+        En créant un compte, vous acceptez nos conditions d&apos;utilisation et notre politique de confidentialité.
+      </p>
+    </form>
+  );
 }
