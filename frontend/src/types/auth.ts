@@ -1,0 +1,16 @@
+export interface RegisterPayload {
+  email: string;
+  mot_de_passe: string;
+  nom_complet?: string;
+}
+
+export interface UserResponse {
+  user_id: string;
+  email: string;
+  nom_complet: string | null;
+  role: string;
+  plan_abonnement: string;
+  preferences_globales: Record<string, unknown>;
+  date_creation: string;
+}
+
