@@ -4,6 +4,11 @@ export interface RegisterPayload {
   nom_complet?: string;
 }
 
+export interface LoginPayload {
+  email: string;
+  mot_de_passe: string;
+}
+
 export interface UserResponse {
   user_id: string;
   email: string;
@@ -13,4 +18,3 @@ export interface UserResponse {
   preferences_globales: Record<string, unknown>;
   date_creation: string;
 }
-

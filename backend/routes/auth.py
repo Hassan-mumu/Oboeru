@@ -14,6 +14,7 @@ from services.auth_service import (
     JWT_EXPIRE_MINUTES,
     create_access_token,
     hash_password,
+    verify_password
 )
 
 router = APIRouter(prefix="/api/auth", tags=["Authentification"])
@@ -68,3 +69,30 @@ def register(payload: RegisterRequest, response: Response, db: Session = Depends
                         )
     
     return new_user
+
+class LoginRequest(BaseModel):
+    email: EmailStr
+    mot_de_passe: str = Field(min_length=1)
+
+@router.post("/login", response_model=UserResponse, status_code=status.HTTP_200_OK)
+def login(payload: LoginRequest, response: Response, db: Session = Depends(get_db)):
+    """Authentifie un utilisateur existant (US-102), pose le cookie JWT HttpOnly et renvoie son profil."""
+    
+    email_normalise = payload.email.strip().lower()
+    user = db.query(Utilisateur).filter(Utilisateur.email == email_normalise).first()
+    
+    if not user or not verify_password(payload.mot_de_passe, user.mot_de_passe) :
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Adresse e-mail ou mot de passe incorrect.")
+
+    token = create_access_token(user.user_id, user.role)
+    response.set_cookie(key=COOKIE_NAME,
+                        value=token,
+                        httponly=True,
+                        samesite='lax',
+                        secure=COOKIE_SECURE,
+                        max_age=JWT_EXPIRE_MINUTES * 60,
+                        path="/"
+                        )
+    
+    return user
+    
