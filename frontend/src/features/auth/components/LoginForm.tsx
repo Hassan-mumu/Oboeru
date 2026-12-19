@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Mail, Lock, Eye, EyeOff } from "lucide-react";
 import { loginUser } from "@/src/api/auth";
+import {useAuth} from "@/src/features/auth/context/AuthContext"
 
 export default function LoginForm() {
   const router = useRouter();
@@ -14,6 +15,8 @@ export default function LoginForm() {
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const {refreshUser} = useAuth()
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -25,6 +28,7 @@ export default function LoginForm() {
         email,
         mot_de_passe: motDePasse,
       });
+      await refreshUser();
       router.push("/");
     } catch (err) {
       let message = "Une erreur est survenue.";

@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { registerUser } from "@/src/api/auth";
+import {useAuth} from "@/src/features/auth/context/AuthContext"
 import { User, Mail, Lock, Eye, EyeOff } from "lucide-react";
 
 export default function RegisterForm() {
@@ -15,6 +16,8 @@ export default function RegisterForm() {
     const [showPassword, setShowPassword] = useState(false);
     const [isLoading,setIsLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
+
+    const {refreshUser} = useAuth();
 
     async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
 
@@ -29,6 +32,7 @@ export default function RegisterForm() {
         setIsLoading(true);
         try {
             await registerUser({email, mot_de_passe: motDePasse, nom_complet: nomComplet || undefined});
+            await refreshUser();
             router.push("/");
 
         } catch(err){

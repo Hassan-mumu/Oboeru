@@ -38,10 +38,6 @@ export default function LoginPage() {
         </section>
       </main>
 
-      {/* Footer */}
-      <footer className="bg-gray-100 py-4 text-center text-xs text-gray-600 border-t border-gray-200">
-        © 2026 Alhassanesanee - Projet Oboeru (TFE EPHEC)
-      </footer>
     </div>
   );
 }
