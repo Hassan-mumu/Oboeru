@@ -2,11 +2,12 @@
 
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import VerificationDonnees from '@/src/features/importation/components/VerificationDonnees';
-import ParametresAudio from '@/src/features/importation/components/ParametresAudio';
-import ParametresSortie from '@/src/features/importation/components/ParametresSortie';
-import { DonneesImportees } from '@/src/features/importation/types/DonneesImportees';
-import ModalChargement from '@/src/features/importation/components/ModalChargement';
+import VerificationDonnees from '@/src/features/configuration/components/VerificationDonnees';
+import ParametresAudio from '@/src/features/configuration/components/ParametresAudio';
+import ParametresSortie from '@/src/features/configuration/components/ParametresSortie';
+import ModalChargement from '@/src/features/configuration/components/ModalChargement';
+import { DonneesImportees } from '@/src/types/importation';
+import { startGeneration, getProgressionUrl, getDownloadUrl } from '@/src/api/generation';
 
 export default function ConfigurationPage() {
   const router = useRouter();
@@ -29,7 +30,12 @@ export default function ConfigurationPage() {
     const timer = setTimeout(() => {
       const savedData = sessionStorage.getItem('oboeru_data');
       if (savedData) {
-        setDonnees(JSON.parse(savedData));
+        try {
+          setDonnees(JSON.parse(savedData));
+        } catch {
+          sessionStorage.removeItem('oboeru_data');
+          router.push('/');
+        }
       } else {
         router.push('/');
       }
@@ -48,6 +54,7 @@ export default function ConfigurationPage() {
     if (!donnees) return;
     
     // 1. On ouvre la modale et on réinitialise les compteurs
+    setIsGenerating(true);
     setIsModalOpen(true);
     setProgression(0);
     setMessageProgression("Connexion au serveur...");
@@ -60,19 +67,11 @@ export default function ConfigurationPage() {
     };
 
     try {
-      // 2. On demande un ticket au backend
-      const resDemande = await fetch("http://localhost:8000/api/generer-lecon/", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      });
 
-      if (!resDemande.ok) throw new Error("Impossible de démarrer la génération.");
-      const { task_id } = await resDemande.json();
+      const {task_id} = await startGeneration(payload);
 
       // 3. On se branche sur le canal SSE pour écouter l'avancement
-      const eventSource = new EventSource(`http://localhost:8000/api/progression/${task_id}`);
-
+      const eventSource = new EventSource(getProgressionUrl(task_id));
       // À chaque fois que le backend "parle" :
       eventSource.onmessage = (event) => {
         const data = JSON.parse(event.data);
@@ -80,6 +79,7 @@ export default function ConfigurationPage() {
         if (data.erreur) {
           setErreurProgression(data.erreur);
           eventSource.close(); // On coupe la radio en cas d'erreur
+          setIsGenerating(false);
           return;
         }
 
@@ -90,10 +90,11 @@ export default function ConfigurationPage() {
         // 4. Si c'est à 100%, on télécharge le fichier
         if (data.termine) {
           eventSource.close(); // On coupe la connexion, c'est fini
+          setIsGenerating(false);
           
           if (!data.erreur) {
-            // Astuce pour lancer le téléchargement automatiquement
-            window.location.href = `http://localhost:8000/api/telecharger/${task_id}`;
+            // lance le téléchargement automatiquement
+            window.location.href = getDownloadUrl(task_id);
           }
         }
       };
@@ -102,10 +103,14 @@ export default function ConfigurationPage() {
       eventSource.onerror = () => {
         setErreurProgression("La connexion avec le serveur a été perdue.");
         eventSource.close();
+        setIsGenerating(false);
       };
 
-    } catch (error: any) {
-      setErreurProgression(error.message);
+    } catch (err) {
+        let messageProgression = "Une erreur est survenue.";
+        if (err instanceof Error) {messageProgression = err.message;}
+        setErreurProgression(messageProgression);
+        setIsGenerating(false);
     }
   };
 
@@ -171,7 +176,7 @@ export default function ConfigurationPage() {
         onFermer={() => {
           setIsModalOpen(false);
           if (progression === 100 && !erreurProgression) {
-             router.push('/'); // Retour à l'accueil si c'est un succès
+             router.push('/'); 
           }
         }}
       />

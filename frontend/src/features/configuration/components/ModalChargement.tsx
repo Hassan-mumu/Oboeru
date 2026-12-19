@@ -29,7 +29,7 @@ export default function ModalChargement({ isOpen, pourcentage, message, erreur, 
         </div>
 
         {/* CONTENU CENTRAL (Erreur / Succès / Progression) */}
-        <div className="flex flex-col items-center justify-center min-h-[120px]">
+        <div className="flex flex-col items-center justify-center min-h-30">
           {erreur ? (
             <XCircle className="w-16 h-16 text-red-500 animate-bounce" />
           ) : pourcentage === 100 ? (
@@ -39,7 +39,7 @@ export default function ModalChargement({ isOpen, pourcentage, message, erreur, 
               {/* Barre de progression avec animation fluide */}
               <div className="w-full h-3 bg-gray-100 rounded-full overflow-hidden relative shadow-inner">
                 <div 
-                  className="h-full bg-gradient-to-r from-[#2a5b45] to-[#4caf50] rounded-full transition-all duration-500 ease-out relative"
+                  className="h-full bg-linear-to-r from-[#2a5b45] to-[#4caf50] rounded-full transition-all duration-500 ease-out relative"
                   style={{ width: `${pourcentage}%` }}
                 >
                   {/* Effet de brillance animé sur la barre */}

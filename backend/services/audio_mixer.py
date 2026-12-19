@@ -2,6 +2,7 @@ import os
 import re
 from pathlib import Path
 from pydub import AudioSegment
+import math
 from services.tts_services import generer_audio_mot
 from services.metadata_services import ajouter_tags_mp3
 
