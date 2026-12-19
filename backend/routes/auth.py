@@ -14,7 +14,8 @@ from services.auth_service import (
     JWT_EXPIRE_MINUTES,
     create_access_token,
     hash_password,
-    verify_password
+    verify_password,
+    get_current_user
 )
 
 router = APIRouter(prefix="/api/auth", tags=["Authentification"])
@@ -95,4 +96,22 @@ def login(payload: LoginRequest, response: Response, db: Session = Depends(get_d
                         )
     
     return user
+
+@router.get("/me", response_model=UserResponse, status_code=status.HTTP_200_OK)
+def get_me(current_user: Utilisateur = Depends(get_current_user)):
+    """Retourne le profil de l'utilisateur actuellement authentifié (US-104)."""
+    return current_user
+
+@router.post("/logout", status_code=status.HTTP_200_OK)
+def logout(response: Response):
+    """Supprime le cookie de session JWT HttpOnly (US-104)."""
+    response.delete_cookie(
+        key=COOKIE_NAME,
+        path="/",
+        samesite="lax",
+        secure=COOKIE_SECURE,
+        httponly=True
+    )
+
+    return {"message": "Déconnexion réussie."}
     

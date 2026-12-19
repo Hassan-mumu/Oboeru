@@ -45,3 +45,29 @@ export async function loginUser(payload: LoginPayload): Promise<UserResponse> {
 
     return data;
 }
+
+export async function getMe(): Promise<UserResponse | null> {
+    
+    const response = await fetch(`${API_BASE_URL}/api/auth/me`,{
+        method: "GET",
+        credentials: "include"
+    })
+
+    if (response.status === 401){ return null;}
+    if (!response.ok){throw new Error("Impossible de récupérer la session.");}
+
+    return await response.json();
+
+}
+
+export async function logoutUser(): Promise<void> {
+    const response = await fetch(`${API_BASE_URL}/api/auth/logout`, {
+        method: "POST",
+        credentials: "include"
+    })
+
+    if (!response.ok){
+        throw new Error("Erreur lors de la déconnexion.")
+    }
+
+}
