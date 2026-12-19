@@ -1,15 +1,8 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
-import { UserResponse } from "@/src/types/auth";
+import { UserResponse, AuthContextType } from "@/src/types/auth";
 import { getMe, logoutUser } from "@/src/api/auth";
-
-interface AuthContextType {
-  user: UserResponse | null;
-  isLoading: boolean;
-  refreshUser: () => Promise<void>;
-  logout: () => Promise<void>;
-}
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 

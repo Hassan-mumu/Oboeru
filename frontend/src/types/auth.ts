@@ -18,3 +18,10 @@ export interface UserResponse {
   preferences_globales: Record<string, unknown>;
   date_creation: string;
 }
+
+export interface AuthContextType {
+  user: UserResponse | null;
+  isLoading: boolean;
+  refreshUser: () => Promise<void>;
+  logout: () => Promise<void>;
+}
