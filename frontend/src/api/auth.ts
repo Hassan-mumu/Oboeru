@@ -1,4 +1,4 @@
-import { RegisterPayload, LoginPayload, UserResponse, UpdateProfilePayload } from "@/src/types/auth";
+import { RegisterPayload, LoginPayload, UserResponse, UpdateProfilePayload, UpdatePreferencesPayload } from "@/src/types/auth";
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
 
@@ -97,4 +97,27 @@ export async function updateProfile(payload: UpdateProfilePayload): Promise<User
 
     return data;
 
+}
+
+export async function updatePreferences(
+  payload: UpdatePreferencesPayload
+): Promise<UserResponse> {
+
+  const response = await fetch(`${API_BASE_URL}/api/auth/me/preferences`,{
+    method: "PATCH",
+    headers: {"Content-Type": "application/json"},
+    credentials: "include",
+    body: JSON.stringify(payload)
+
+  });
+
+  const data = await response.json().catch(()=> null );
+
+  if (!response.ok) {
+    let message = "Une erreur est survenue lors de la modification des paramètres.";
+    if (typeof data?.detail === "string") {message = data.detail;}
+    throw new Error(message)
+  }
+
+  return data;
 }

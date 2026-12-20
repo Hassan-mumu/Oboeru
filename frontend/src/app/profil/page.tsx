@@ -4,6 +4,7 @@ import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/src/features/auth/context/AuthContext";
 import ProfileInfoCard from "@/src/features/profile/components/ProfileInfoCard";
+import AudioPreferencesCard from "@/src/features/profile/components/AudioPreferencesCard";
 import PageLoader from "@/src/components/ui/PageLoader";
 
 export default function ProfilPage() {
@@ -32,7 +33,7 @@ export default function ProfilPage() {
 
         {/* Colonne droite : emplacements pour les futurs composants dédiés */}
         <div className="space-y-8">
-          {/* <AudioPreferencesCard user={user} /> */}
+          <AudioPreferencesCard user={user} />
           {/* <ActivitySummaryCard /> */}
         </div>
       </div>
