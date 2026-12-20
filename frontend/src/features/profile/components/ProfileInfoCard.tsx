@@ -5,66 +5,66 @@ import { User } from "lucide-react";
 import { UserResponse, UpdateProfilePayload } from "@/src/types/auth";
 import { updateProfile } from "@/src/api/auth";
 import { useAuth } from "@/src/features/auth/context/AuthContext";
+import Card from "@/src/components/ui/Card";
+import AlertMessage from "@/src/components/ui/AlertMessage";
+import Button from "@/src/components/ui/Button";
 
 interface ProfileInfoCardProps {
   user: UserResponse;
 }
 
+const INPUT_CLASS =
+  "w-full rounded-lg border border-gray-300 bg-gray-50 px-3 py-2 text-sm text-gray-900 placeholder-gray-400 transition-colors duration-200 focus:border-[#2A5B45] focus:bg-white focus:outline-none focus:ring-1 focus:ring-[#2A5B45]";
+
 export default function ProfileInfoCard({ user }: ProfileInfoCardProps) {
-    const { refreshUser } = useAuth();
+  const { refreshUser } = useAuth();
 
-    const [nomComplet, setNomComplet] = useState(user.nom_complet || "");
-    const [email, setEmail] = useState(user.email);
-    const [isSubmitting, setIsSubmitting] = useState(false);
-    const [error, setError] = useState<string | null>(null);
-    const [successMessage, setSuccessMessage] = useState<string | null>(null);
+  const [nomComplet, setNomComplet] = useState(user.nom_complet || "");
+  const [email, setEmail] = useState(user.email);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
-    const hasNameChange = nomComplet.trim() !== (user.nom_complet || "") ;
-    const hasEmailChange = email.trim().toLowerCase() !== user.email.toLowerCase() ;
-    const hasChanges = hasNameChange || hasEmailChange ;
+  const hasNameChange = nomComplet.trim() !== (user.nom_complet || "");
+  const hasEmailChange = email.trim().toLowerCase() !== user.email.toLowerCase();
+  const hasChanges = hasNameChange || hasEmailChange;
 
-    async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
+  async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
 
-        e.preventDefault();
+    if (!hasChanges) {
+      return;
+    }
 
-        if (!hasChanges) {
-            return;
-        }
+    setError(null);
+    setSuccessMessage(null);
+    setIsSubmitting(true);
 
-        setError(null);
-        setSuccessMessage(null);
-        setIsSubmitting(true);
+    try {
+      const payload: UpdateProfilePayload = {};
+      if (hasNameChange) {
+        payload.nom_complet = nomComplet.trim();
+      }
+      if (hasEmailChange) {
+        payload.email = email.trim().toLowerCase();
+      }
 
-        try{
-            const payload : UpdateProfilePayload = {};
-            if (hasNameChange){
-                payload.nom_complet = nomComplet.trim();
-            }
-            if (hasEmailChange){
-                payload.email = email.trim().toLowerCase();
-            }
-            
-            await updateProfile(payload);
-            await refreshUser();
-            setSuccessMessage("Le profil a bien été modifié.")
-            
-
-        } catch(err){
-            let error_message = "Une erreur est survenue lors de la soumission.";
-            if (err instanceof Error){error_message = err.message;}
-            setError(error_message);
-            
-        } finally{
-            setIsSubmitting(false);
-        }
+      await updateProfile(payload);
+      await refreshUser();
+      setSuccessMessage("Le profil a bien été modifié.");
+    } catch (err) {
+      let errorMessage = "Une erreur est survenue lors de la soumission.";
+      if (err instanceof Error) {
+        errorMessage = err.message;
+      }
+      setError(errorMessage);
+    } finally {
+      setIsSubmitting(false);
+    }
   }
 
   return (
-    <section className="rounded-2xl border border-gray-200 bg-white p-6 shadow-sm text-gray-900">
-      <h2 className="mb-6 text-lg font-bold text-gray-900">
-        Informations Personnelles
-      </h2>
-
+    <Card title="Informations Personnelles">
       {/* Avatar */}
       <div className="mb-6 flex justify-center">
         <div className="flex h-24 w-24 items-center justify-center rounded-full bg-gray-200 text-gray-500">
@@ -73,20 +73,17 @@ export default function ProfileInfoCard({ user }: ProfileInfoCardProps) {
       </div>
 
       {/* Messages de retour */}
-      {error && (
-        <div className="mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
-          {error}
-        </div>
-      )}
+      {error && <AlertMessage variant="error" message={error} className="mb-4" />}
       {successMessage && (
-        <div className="mb-4 rounded-lg border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-800">
-          {successMessage}
-        </div>
+        <AlertMessage variant="success" message={successMessage} className="mb-4" />
       )}
 
       <form onSubmit={handleSubmit} className="space-y-4">
         <div>
-          <label htmlFor="nom_complet" className="mb-1 block text-sm font-medium text-gray-700">
+          <label
+            htmlFor="nom_complet"
+            className="mb-1 block text-sm font-medium text-gray-700"
+          >
             Nom
           </label>
           <input
@@ -96,7 +93,7 @@ export default function ProfileInfoCard({ user }: ProfileInfoCardProps) {
             value={nomComplet}
             onChange={(e) => setNomComplet(e.target.value)}
             placeholder="Votre nom complet"
-            className="w-full rounded-lg border border-gray-300 bg-gray-50 px-3 py-2 text-sm text-gray-900 focus:border-[#2A5B45] focus:bg-white focus:outline-none focus:ring-1 focus:ring-[#2A5B45]"
+            className={INPUT_CLASS}
           />
         </div>
 
@@ -110,7 +107,7 @@ export default function ProfileInfoCard({ user }: ProfileInfoCardProps) {
             required
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            className="w-full rounded-lg border border-gray-300 bg-gray-50 px-3 py-2 text-sm text-gray-900 focus:border-[#2A5B45] focus:bg-white focus:outline-none focus:ring-1 focus:ring-[#2A5B45]"
+            className={INPUT_CLASS}
           />
         </div>
 
@@ -129,24 +126,28 @@ export default function ProfileInfoCard({ user }: ProfileInfoCardProps) {
         </div>
 
         <div className="flex flex-col gap-3 pt-4 sm:flex-row">
-          <button
+          <Button
             type="submit"
-            disabled={isSubmitting || !hasChanges}
-            className="flex-1 rounded-lg bg-[#2A5B45] px-4 py-2.5 text-sm font-medium text-white transition hover:bg-[#224a38] disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
+            variant="primary"
+            isLoading={isSubmitting}
+            loadingText="Enregistrement..."
+            disabled={!hasChanges}
+            className="flex-1"
           >
-            {isSubmitting ? "Enregistrement..." : "Modifier le profil"}
-          </button>
+            Modifier le profil
+          </Button>
 
-          <button
+          <Button
             type="button"
+            variant="primary"
             disabled
             title="Fonctionnalité bientôt disponible"
-            className="flex-1 cursor-not-allowed rounded-lg bg-[#2A5B45]/40 px-4 py-2.5 text-sm font-medium text-white"
+            className="flex-1"
           >
             Changer le mot de passe
-          </button>
+          </Button>
         </div>
       </form>
-    </section>
+    </Card>
   );
 }

@@ -1,51 +1,47 @@
 "use client";
 
-import React from 'react';
-
-interface ParametresSortieProps {
-  utiliserTraduction: boolean;
-  setUtiliserTraduction: (val: boolean) => void;
-  langueTraduction: string;
-  setLangueTraduction: (val: string) => void;
-}
+import React from "react";
+import Card from "@/src/components/ui/Card";
+import {ParametresSortieProps} from "@/src/types/generation"
 
 export default function ParametresSortie({
   utiliserTraduction,
   setUtiliserTraduction,
   langueTraduction,
-  setLangueTraduction
+  setLangueTraduction,
 }: ParametresSortieProps) {
   return (
-    <div className="bg-white p-8 rounded-2xl shadow-sm border border-gray-100">
-      <h2 className="text-xl font-bold text-gray-900 mb-6">Paramètres de Sortie</h2>
-
-      <div className="space-y-4">
-        
-        {/* Case à cocher */}
-        <div className="flex flex-col gap-4">
-          <label className="flex items-center gap-3 cursor-pointer">
+    <Card title="Paramètres de Sortie">
+      <div className="space-y-5">
+        {/* Case à cocher + choix de la langue */}
+        <div className="space-y-4">
+          <label className="flex cursor-pointer items-center gap-3">
             <input
               type="checkbox"
               checked={utiliserTraduction}
               onChange={(e) => setUtiliserTraduction(e.target.checked)}
-              className="w-5 h-5 rounded text-[#2a5b45] focus:ring-[#2a5b45] border-gray-300 cursor-pointer accent-[#2a5b45]"
+              className="h-4 w-4 cursor-pointer rounded border-gray-300 accent-[#2A5B45] focus:ring-[#2A5B45]"
             />
-            <span className="text-gray-900 font-medium">
+            <span className="text-sm font-medium text-gray-900">
               Utiliser la colonne de traduction détectée
             </span>
           </label>
 
-          {/* Choix de la langue (bien grisé si la case est cochée) */}
-          <div className="flex items-center gap-4 ml-8">
-            <label className={`text-sm transition-colors ${utiliserTraduction ? 'text-gray-400' : 'text-gray-700'}`}>
-              Langue de Traduction souhaitée :
+          <div className="ml-7 flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-4">
+            <label
+              htmlFor="langue-traduction"
+              className={`text-sm font-medium transition-colors duration-200 ${
+                utiliserTraduction ? "text-gray-400" : "text-gray-700"
+              }`}
+            >
+              Langue de traduction souhaitée :
             </label>
             <select
+              id="langue-traduction"
               disabled={utiliserTraduction}
               value={langueTraduction}
               onChange={(e) => setLangueTraduction(e.target.value)}
-              // Ajout de disabled:bg-gray-100 et disabled:text-gray-400 pour un effet grisé net
-              className="flex-1 p-2 bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#2a5b45] text-gray-700 text-sm disabled:bg-gray-100 disabled:text-gray-400 disabled:cursor-not-allowed transition-all"
+              className="flex-1 cursor-pointer rounded-lg border border-gray-300 bg-gray-50 px-3 py-2 text-sm text-gray-900 transition-colors duration-200 focus:border-[#2A5B45] focus:bg-white focus:outline-none focus:ring-1 focus:ring-[#2A5B45] disabled:cursor-not-allowed disabled:border-gray-200 disabled:bg-gray-100 disabled:text-gray-400"
             >
               <option value="">[Sélectionner, ex: Français]</option>
               <option value="fr">Français</option>
@@ -54,25 +50,27 @@ export default function ParametresSortie({
           </div>
         </div>
 
-        <div className="h-px bg-gray-100 w-full"></div>
+        <div className="h-px w-full bg-gray-100" />
 
         {/* Format de sortie */}
-        <div className="flex items-center gap-6">
-          <span className="text-gray-900 font-medium">Format de sortie :</span>
-          
-          <label className="flex items-center gap-2 cursor-pointer">
+        <div className="flex flex-wrap items-center gap-6">
+          <span className="text-sm font-medium text-gray-900">
+            Format de sortie :
+          </span>
+
+          <label className="flex cursor-pointer items-center gap-2">
             <input
               type="radio"
               name="format"
               value="mp3"
               defaultChecked
-              className="w-4 h-4 text-[#2a5b45] focus:ring-[#2a5b45] border-gray-300 accent-[#2a5b45] cursor-pointer"
+              className="h-4 w-4 cursor-pointer border-gray-300 accent-[#2A5B45] focus:ring-[#2A5B45]"
             />
-            <span className="text-gray-700 text-sm">Audio (MP3)</span>
+            <span className="text-sm text-gray-700">Audio (MP3)</span>
           </label>
 
-          <label 
-            className="flex items-center gap-2 cursor-not-allowed opacity-50" 
+          <label
+            className="flex cursor-not-allowed items-center gap-2 opacity-50"
             title="Bientôt disponible dans une prochaine mise à jour"
           >
             <input
@@ -80,13 +78,12 @@ export default function ParametresSortie({
               name="format"
               value="mp4"
               disabled
-              className="w-4 h-4 text-gray-400 border-gray-300"
+              className="h-4 w-4 border-gray-300 text-gray-400"
             />
-            <span className="text-gray-500 text-sm">Vidéo (MP4)</span>
+            <span className="text-sm text-gray-500">Vidéo (MP4)</span>
           </label>
         </div>
-
       </div>
-    </div>
+    </Card>
   );
 }

@@ -9,6 +9,16 @@ export interface LoginPayload {
   mot_de_passe: string;
 }
 
+export interface AuthSplitLayoutProps {
+  panelTitle: string;
+  panelDescription: string;
+  formTitle: string;
+  switchPrompt: string;
+  switchLinkLabel: string;
+  switchLinkHref: string;
+  children: React.ReactNode;
+}
+
 export interface UserResponse {
   user_id: string;
   email: string;

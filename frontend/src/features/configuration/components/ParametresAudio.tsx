@@ -1,36 +1,44 @@
 "use client";
 
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect } from "react";
+import { Pause, Play } from "lucide-react";
+import Card from "@/src/components/ui/Card";
+import Button from "@/src/components/ui/Button";
+import AlertMessage from "@/src/components/ui/AlertMessage";
+import {ParametresAudioProps} from "@/src/types/generation"
 
-// 1. Définition des props attendues par le parent
-interface ParametresAudioProps {
-  voix: string;
-  setVoix: (val: string) => void;
-  volume: number;
-  setVolume: (val: number) => void;
-  vitesse: number;
-  setVitesse: (val: number) => void;
-  silence: number;
-  setSilence: (val: number) => void;
-}
+const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
 
 export default function ParametresAudio({
-  voix, setVoix,
-  volume, setVolume,
-  vitesse, setVitesse,
-  silence, setSilence
+  voix,
+  setVoix,
+  volume,
+  setVolume,
+  vitesse,
+  setVitesse,
+  silence,
+  setSilence,
 }: ParametresAudioProps) {
-  
-  // 2. Les états purement locaux (UI du bouton) restent ici
   const [isPlaying, setIsPlaying] = useState<boolean>(false);
   const [isLoading, setIsLoading] = useState<boolean>(false);
+  const [audioError, setAudioError] = useState<string | null>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
 
   const getProgressStyle = (value: number, min: number, max: number) => {
     const percentage = ((value - min) / (max - min)) * 100;
     return {
-      background: `linear-gradient(to right, #2a5b45 ${percentage}%, #e5e7eb ${percentage}%)`
+      background: `linear-gradient(to right, #2A5B45 ${percentage}%, #e5e7eb ${percentage}%)`,
     };
+  };
+
+  const handleVoixChange = (newVoix: string) => {
+    if (audioRef.current) {
+      audioRef.current.pause();
+    }
+    setIsPlaying(false);
+    setIsLoading(false);
+    setAudioError(null);
+    setVoix(newVoix);
   };
 
   const handleTogglePlay = () => {
@@ -41,10 +49,11 @@ export default function ParametresAudio({
     }
 
     if (isLoading) return;
+    setAudioError(null);
     setIsLoading(true);
 
-    const url = `http://localhost:8000/test-tts/?voix=${voix}`;
-    
+    const url = `${API_BASE_URL}/test-tts/?voix=${voix}`;
+
     if (audioRef.current) {
       audioRef.current.pause();
     }
@@ -65,7 +74,9 @@ export default function ParametresAudio({
     audio.onerror = () => {
       setIsLoading(false);
       setIsPlaying(false);
-      alert("Erreur : Impossible de charger l'aperçu audio. Vérifiez que votre backend est lancé.");
+      setAudioError(
+        "Impossible de charger l'aperçu audio. Vérifiez que le backend est lancé."
+      );
     };
   };
 
@@ -78,18 +89,20 @@ export default function ParametresAudio({
   }, [voix]);
 
   return (
-    <div className="bg-white p-8 rounded-2xl shadow-sm border border-gray-100">
-      <h2 className="text-xl font-bold text-gray-900 mb-6">Paramètres Audio</h2>
-
+    <Card title="Paramètres Audio">
       <div className="space-y-5">
-        
+        {audioError && <AlertMessage variant="error" message={audioError} />}
+
         {/* Type de voix */}
-        <div className="flex flex-col gap-2">
-          <label className="text-gray-900 font-medium">Type de voix</label>
+        <div className="flex flex-col gap-1.5">
+          <label htmlFor="voix" className="text-sm font-medium text-gray-700">
+            Type de voix
+          </label>
           <select
+            id="voix"
             value={voix}
-            onChange={(e) => setVoix(e.target.value)}
-            className="p-3 bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#2a5b45] text-gray-700 cursor-pointer"
+            onChange={(e) => handleVoixChange(e.target.value)}
+            className="w-full cursor-pointer rounded-lg border border-gray-300 bg-gray-50 px-3 py-2.5 text-sm text-gray-900 transition-colors duration-200 focus:border-[#2A5B45] focus:bg-white focus:outline-none focus:ring-1 focus:ring-[#2A5B45]"
           >
             <option value="nova">Voix Féminine (Douce)</option>
             <option value="alloy">Voix Neutre (Standard)</option>
@@ -97,42 +110,55 @@ export default function ParametresAudio({
           </select>
         </div>
 
-        <div className="h-px bg-gray-100 w-full"></div>
+        <div className="h-px w-full bg-gray-100" />
 
         {/* Curseur : Volume */}
         <div className="flex items-center gap-4">
-          <label className="w-20 text-gray-900 font-medium">Volume</label>
+          <label htmlFor="volume" className="w-20 text-sm font-medium text-gray-700">
+            Volume
+          </label>
           <input
+            id="volume"
             type="range"
             min="0"
             max="200"
             value={volume}
             onChange={(e) => setVolume(Number(e.target.value))}
             style={getProgressStyle(volume, 0, 200)}
-            className="flex-1 h-2 rounded-lg appearance-none cursor-pointer accent-[#2a5b45]"
+            className="h-2 flex-1 cursor-pointer appearance-none rounded-lg accent-[#2A5B45]"
           />
-          <span className="w-16 text-right text-gray-700 font-medium">{volume}%</span>
+          <span className="w-16 text-right text-sm font-medium text-gray-700">
+            {volume}%
+          </span>
         </div>
 
         {/* Curseur : Vitesse */}
         <div className="flex items-center gap-4">
-          <label className="w-20 text-gray-900 font-medium">Vitesse</label>
+          <label htmlFor="vitesse" className="w-20 text-sm font-medium text-gray-700">
+            Vitesse
+          </label>
           <input
+            id="vitesse"
             type="range"
             min="50"
             max="200"
             value={vitesse}
             onChange={(e) => setVitesse(Number(e.target.value))}
             style={getProgressStyle(vitesse, 50, 200)}
-            className="flex-1 h-2 rounded-lg appearance-none cursor-pointer accent-[#2a5b45]"
+            className="h-2 flex-1 cursor-pointer appearance-none rounded-lg accent-[#2A5B45]"
           />
-          <span className="w-16 text-right text-gray-700 font-medium">{vitesse}%</span>
+          <span className="w-16 text-right text-sm font-medium text-gray-700">
+            {vitesse}%
+          </span>
         </div>
 
         {/* Curseur : Silence */}
         <div className="flex items-center gap-4">
-          <label className="w-20 text-gray-900 font-medium">Silence</label>
+          <label htmlFor="silence" className="w-20 text-sm font-medium text-gray-700">
+            Silence
+          </label>
           <input
+            id="silence"
             type="range"
             min="0"
             max="10"
@@ -140,36 +166,37 @@ export default function ParametresAudio({
             value={silence}
             onChange={(e) => setSilence(Number(e.target.value))}
             style={getProgressStyle(silence, 0, 10)}
-            className="flex-1 h-2 rounded-lg appearance-none cursor-pointer accent-[#2a5b45]"
+            className="h-2 flex-1 cursor-pointer appearance-none rounded-lg accent-[#2A5B45]"
           />
-          <span className="w-16 text-right text-gray-700 font-medium">{silence} sec</span>
-        </div>
-
-        {/* Bouton d'aperçu */}
-        <div className="flex items-center gap-3 pt-2">
-          <button
-            onClick={handleTogglePlay}
-            disabled={isLoading}
-            className="w-10 h-10 rounded-full bg-[#2a5b45] text-white flex items-center justify-center hover:bg-[#1f4534] transition-all shadow-md focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-[#2a5b45] disabled:bg-gray-400"
-            aria-label={isPlaying ? "Pause l'aperçu" : "Écouter l'aperçu"}
-          >
-            {isLoading ? (
-              <svg className="animate-spin h-5 w-5 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-                <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
-                <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-              </svg>
-            ) : isPlaying ? (
-              <svg className="h-4.5 w-4.5 fill-current" viewBox="0 0 24 24"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>
-            ) : (
-              <svg className="h-4 w-4 fill-current ml-0.5" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
-            )}
-          </button>
-          <span className="text-sm font-medium text-gray-700">
-            {isLoading ? "Génération de l'audio..." : isPlaying ? "Lecture en cours..." : "Écouter un aperçu"}
+          <span className="w-16 text-right text-sm font-medium text-gray-700">
+            {silence} sec
           </span>
         </div>
 
+        {/* Bouton d'aperçu */}
+        <div className="pt-2">
+          <Button
+            type="button"
+            variant="primary"
+            onClick={handleTogglePlay}
+            isLoading={isLoading}
+            loadingText="Génération de l'audio..."
+            aria-label={isPlaying ? "Mettre l'aperçu en pause" : "Écouter l'aperçu"}
+          >
+            {isPlaying ? (
+              <>
+                <Pause className="h-4 w-4" />
+                <span>Mettre en pause</span>
+              </>
+            ) : (
+              <>
+                <Play className="h-4 w-4" />
+                <span>Écouter un aperçu</span>
+              </>
+            )}
+          </Button>
+        </div>
       </div>
-    </div>
+    </Card>
   );
 }

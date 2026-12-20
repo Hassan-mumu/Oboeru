@@ -1,134 +1,156 @@
 "use client";
 
-import React, { useState } from 'react';
-import { DonneesImportees } from '@/src/types/importation';
+import React, { useState } from "react";
+import { DonneesImportees } from "@/src/types/importation";
+import Card from "@/src/components/ui/Card";
 
 interface VerificationDonneesProps {
   donnees: DonneesImportees;
 }
 
-export default function VerificationDonnees({ donnees }: VerificationDonneesProps) {
-  const [nomProjet, setNomProjet] = useState(donnees.nom_fichier.replace('.xlsx', '').replace('.csv', ''));
-  
-  // États pour savoir quelle colonne de l'Excel est branchée sur nos 2 colonnes Oboeru
-  const [sourceCol, setSourceCol] = useState<string>(donnees.colonnes_detectees[0] || "");
-  const [tradCol, setTradCol] = useState<string>(donnees.colonnes_detectees[1] || "");
+export default function VerificationDonnees({
+  donnees,
+}: VerificationDonneesProps) {
+  const [nomProjet, setNomProjet] = useState(
+    donnees.nom_fichier.replace(".xlsx", "").replace(".csv", "")
+  );
 
-  // Empêcher de sélectionner la même colonne Excel pour les deux
+  const [sourceCol, setSourceCol] = useState<string>(
+    donnees.colonnes_detectees[0] || ""
+  );
+  const [tradCol, setTradCol] = useState<string>(
+    donnees.colonnes_detectees[1] || ""
+  );
+
   const handleSourceChange = (newCol: string) => {
     setSourceCol(newCol);
-    if (newCol === tradCol) setTradCol(""); // Retire la trad si c'est la même
+    if (newCol === tradCol) setTradCol("");
   };
 
   const handleTradChange = (newCol: string) => {
     setTradCol(newCol);
-    if (newCol === sourceCol) setSourceCol(""); // Retire la source si c'est la même
+    if (newCol === sourceCol) setSourceCol("");
   };
 
   return (
-    <div className="bg-white p-8 rounded-2xl shadow-sm border border-gray-100">
-      <h2 className="text-xl font-bold text-gray-900 mb-6">Vérification des Données</h2>
-      
-      <div className="space-y-4 mb-8">
-        {/* Nom du projet */}
-        <div className="flex items-center gap-4">
-          <label className="text-gray-900 font-medium w-1/4">Nom du projet :</label>
-          <input 
+    <Card title="Vérification des Données">
+      <div className="mb-6 space-y-4">
+        {/* Nom  */}
+        <div className="flex flex-col gap-1.5 sm:flex-row sm:items-center sm:gap-4">
+          <label
+            htmlFor="nom-projet"
+            className="text-sm font-medium text-gray-700 sm:w-1/4"
+          >
+            Nom du projet :
+          </label>
+          <input
+            id="nom-projet"
             type="text"
             placeholder="Nom du projet"
             value={nomProjet}
             onChange={(e) => setNomProjet(e.target.value)}
-            className="flex-1 p-2 text-gray-500 bg-slate-100 border border-slate-200 rounded-md focus:outline-none focus:ring-2 focus:ring-[#2a5b45]"
+            className="flex-1 rounded-lg border border-gray-300 bg-gray-50 px-3 py-2 text-sm text-gray-900 placeholder-gray-400 transition-colors duration-200 focus:border-[#2A5B45] focus:bg-white focus:outline-none focus:ring-1 focus:ring-[#2A5B45]"
           />
         </div>
 
         {/* Informations */}
-        <p className="text-gray-900 font-medium">
-          Type de fichier : <span className="font-normal text-gray-700">Excel</span>
-        </p>
-        <div className="flex items-center gap-2">
-           <p className="text-gray-900 font-medium">
-          Total : <span className="font-normal text-gray-700">{donnees.donnees.length} mots/phrases</span>
+        <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-sm">
+          <p className="font-medium text-gray-700">
+            Type de fichier :{" "}
+            <span className="font-normal text-gray-600">Excel</span>
           </p>
-          
+          <p className="font-medium text-gray-700">
+            Total :{" "}
+            <span className="font-normal text-gray-600">
+              {donnees.donnees.length} mots/phrases
+            </span>
+          </p>
         </div>
-       
       </div>
 
-      {/* Le Tableau à DEUX colonnes fixes */}
-      <div className="border border-gray-200 rounded-lg overflow-hidden">
+      {/* Tableau à deux colonnes fixes */}
+      <div className="overflow-hidden rounded-xl border border-gray-200">
         <div className="max-h-100 overflow-y-auto">
-          <table className="w-full text-left border-collapse table-fixed">
-            
+          <table className="w-full table-fixed border-collapse text-left">
             <thead className="sticky top-0 z-10">
               <tr>
                 {/* 1ère Colonne : LANGUE SOURCE */}
-                <th className="p-0 border-b border-[#1f4534] bg-[#2a5b45] text-white w-1/2">
-                  <div className="flex flex-col">
-                    <select
-                      className="w-full bg-transparent text-white font-semibold p-3 outline-none cursor-pointer text-sm"
-                      value={sourceCol}
-                      onChange={(e) => handleSourceChange(e.target.value)}
-                    >
-                      <option value="" disabled className="text-gray-900 bg-white">-- Choisir la colonne Source --</option>
-                      {donnees.colonnes_detectees.map((col) => (
-                        <option key={`src-${col}`} value={col} className="text-gray-900 bg-white">
-                          Source : {col}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
+                <th className="w-1/2 border-b border-[#224a38] bg-[#2A5B45] p-0 text-white">
+                  <select
+                    aria-label="Colonne source"
+                    className="w-full cursor-pointer bg-transparent p-3 text-sm font-semibold text-white outline-none transition-colors duration-200 hover:bg-white/10"
+                    value={sourceCol}
+                    onChange={(e) => handleSourceChange(e.target.value)}
+                  >
+                    <option value="" disabled className="bg-white text-gray-900">
+                      -- Choisir la colonne Source --
+                    </option>
+                    {donnees.colonnes_detectees.map((col) => (
+                      <option
+                        key={`src-${col}`}
+                        value={col}
+                        className="bg-white text-gray-900"
+                      >
+                        Source : {col}
+                      </option>
+                    ))}
+                  </select>
                 </th>
 
                 {/* 2ème Colonne : TRADUCTION */}
-                <th className="p-0 border-b border-[#1f4534] bg-[#2a5b45] text-white w-1/2 border-l border-[#407a5f]">
-                  <div className="flex flex-col">
-                    <select
-                      className="w-full bg-transparent text-white font-semibold p-3 outline-none cursor-pointer text-sm"
-                      value={tradCol}
-                      onChange={(e) => handleTradChange(e.target.value)}
-                    >
-                      <option value="" className="text-gray-900 bg-white">-- Aucune traduction --</option>
-                      {donnees.colonnes_detectees.map((col) => (
-                        <option key={`trad-${col}`} value={col} className="text-gray-900 bg-white">
-                          Traduction : {col}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
+                <th className="w-1/2 border-b border-l border-[#224a38] border-l-white/20 bg-[#2A5B45] p-0 text-white">
+                  <select
+                    aria-label="Colonne traduction"
+                    className="w-full cursor-pointer bg-transparent p-3 text-sm font-semibold text-white outline-none transition-colors duration-200 hover:bg-white/10"
+                    value={tradCol}
+                    onChange={(e) => handleTradChange(e.target.value)}
+                  >
+                    <option value="" className="bg-white text-gray-900">
+                      -- Aucune traduction --
+                    </option>
+                    {donnees.colonnes_detectees.map((col) => (
+                      <option
+                        key={`trad-${col}`}
+                        value={col}
+                        className="bg-white text-gray-900"
+                      >
+                        Traduction : {col}
+                      </option>
+                    ))}
+                  </select>
                 </th>
               </tr>
             </thead>
 
             <tbody>
               {donnees.donnees.map((ligne, rowIndex) => (
-                <tr key={rowIndex} className="border-b border-gray-100 last:border-0 hover:bg-gray-50 transition-colors">
-                  
+                <tr
+                  key={rowIndex}
+                  className="border-b border-gray-100 transition-colors duration-150 last:border-0 hover:bg-gray-50"
+                >
                   {/* Donnée Source */}
-                  <td className="p-3 text-sm font-medium text-gray-900 truncate">
+                  <td className="truncate p-3 text-sm font-medium text-gray-900">
                     {sourceCol && ligne[sourceCol] ? (
                       ligne[sourceCol]
                     ) : (
-                      <span className="text-gray-400 italic">Vide</span>
+                      <span className="italic text-gray-400">Vide</span>
                     )}
                   </td>
 
                   {/* Donnée Traduction */}
-                  <td className="p-3 text-sm text-gray-700 border-l border-gray-100 truncate">
+                  <td className="truncate border-l border-gray-100 p-3 text-sm text-gray-700">
                     {tradCol && ligne[tradCol] ? (
                       ligne[tradCol]
                     ) : (
-                      <span className="text-gray-400 italic">Vide</span>
+                      <span className="italic text-gray-400">Vide</span>
                     )}
                   </td>
-
                 </tr>
               ))}
             </tbody>
-
           </table>
         </div>
       </div>
-    </div>
+    </Card>
   );
 }

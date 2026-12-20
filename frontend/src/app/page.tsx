@@ -1,71 +1,83 @@
 "use client";
 
-import { useState } from 'react';
-import { useRouter } from 'next/navigation';
-import { uploadExcelFile } from '@/src/api/importation';
-import DropzoneArea from '@/src/features/importation/components/DropzoneArea';
-import Button from '@/src/components/ui/Button_1';
-import { BookOpen, ScanLine, Loader2, AlertCircle } from 'lucide-react';
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { BookOpen, ScanLine } from "lucide-react";
+import { uploadExcelFile } from "@/src/api/importation";
+import DropzoneArea from "@/src/features/importation/components/DropzoneArea";
+import Card from "@/src/components/ui/Card";
+import Button from "@/src/components/ui/Button";
+import AlertMessage from "@/src/components/ui/AlertMessage";
+import PageLoader from "@/src/components/ui/PageLoader";
 
 export default function Home() {
   const router = useRouter();
   const [isUploading, setIsUploading] = useState(false);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null); // NOUVEAU : État pour l'erreur
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const handleFileUpload = async (file: File) => {
     setIsUploading(true);
-    setErrorMessage(null); // On réinitialise l'erreur à chaque nouvelle tentative
+    setErrorMessage(null);
 
     try {
       const reponseBackend = await uploadExcelFile(file);
-      
-      sessionStorage.setItem('oboeru_data', JSON.stringify(reponseBackend));
-      router.push('/configuration');
-      
+
+      sessionStorage.setItem("oboeru_data", JSON.stringify(reponseBackend));
+      router.push("/configuration");
     } catch (err) {
-      // On récupère le message exact (celui de FastAPI ou du navigateur)
-      setErrorMessage(err instanceof Error ? err.message : "Erreur lors de l'envoi du fichier.");
+      setErrorMessage(
+        err instanceof Error
+          ? err.message
+          : "Erreur lors de l'envoi du fichier."
+      );
       setIsUploading(false);
     }
   };
 
   return (
-    <main className="min-h-screen bg-gray-50 p-8 flex justify-center items-start pt-20">
-      <div className="w-full max-w-3xl bg-white p-8 rounded-2xl shadow-sm border border-gray-100 min-h-100 flex flex-col justify-center">
-        
-        {/* NOUVEAU : Bloc d'affichage de l'erreur */}
+    <main className="mx-auto flex max-w-4xl items-start justify-center px-4 py-12 sm:px-6">
+      <Card className="w-full max-w-3xl p-6 sm:p-8">
         {errorMessage && !isUploading && (
-          <div className="mb-6 p-4 bg-red-50 border border-red-200 rounded-lg flex items-start gap-3">
-            <AlertCircle className="w-5 h-5 text-red-600 shrink-0 mt-0.5" />
-            <div className="flex-1">
-              <h3 className="text-sm font-semibold text-red-800">{"Échec de l'importation"}</h3>
-              <p className="text-sm text-red-700 mt-1">{errorMessage}</p>
-            </div>
-            <button 
-              onClick={() => setErrorMessage(null)}
-              className="text-red-500 hover:text-red-700 focus:outline-none"
-            >
-              ✕
-            </button>
-          </div>
+          <AlertMessage
+            variant="error"
+            message={errorMessage}
+            className="mb-6"
+          />
         )}
 
         {isUploading ? (
-          <div className="flex flex-col items-center justify-center py-20">
-            <Loader2 className="w-12 h-12 text-emerald-500 animate-spin mb-4" />
-            <p className="text-emerald-900 font-medium">Analyse et préparation de votre projet...</p>
-          </div>
+          <PageLoader message="Analyse et préparation de votre projet..." />
         ) : (
           <>
-            <DropzoneArea onFileUpload={handleFileUpload} onError={setErrorMessage} />
-            <div className="grid grid-cols-2 gap-4 mt-6">
-              <Button label="Importer depuis Anki" icon={BookOpen} onClick={() => {}} />
-              <Button label="Scanner un document (OCR)" icon={ScanLine} onClick={() => {}} />
+            <DropzoneArea
+              onFileUpload={handleFileUpload}
+              onError={setErrorMessage}
+            />
+
+            <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => {}}
+                className="w-full"
+              >
+                <BookOpen className="h-4 w-4 text-[#2A5B45]" />
+                <span>Importer depuis Anki</span>
+              </Button>
+
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => {}}
+                className="w-full"
+              >
+                <ScanLine className="h-4 w-4 text-[#2A5B45]" />
+                <span>Scanner un document (OCR)</span>
+              </Button>
             </div>
           </>
         )}
-
-      </div>
+      </Card>
     </main>
   );
 }
