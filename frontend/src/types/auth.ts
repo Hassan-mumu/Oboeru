@@ -25,3 +25,8 @@ export interface AuthContextType {
   refreshUser: () => Promise<void>;
   logout: () => Promise<void>;
 }
+
+export interface UpdateProfilePayload {
+  nom_complet?: string;
+  email?: string;
+}

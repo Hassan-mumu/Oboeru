@@ -77,12 +77,16 @@ export default function Header() {
             <span className="text-sm text-white/70">...</span>
           ) : user ? (
             <>
-              <div className="flex items-center gap-1 px-3 py-1.5 text-sm font-medium text-white">
-                <User className="h-4 w-4" />
-                <span className="hidden sm:inline">
-                  {user.nom_complet || user.email}
-                </span>
-              </div>
+              <Link href="/profil">
+                <div className="flex items-center gap-1 px-3 py-1.5 text-sm font-medium text-white">
+                  <span className="hidden sm:inline">
+                    {user.nom_complet || user.email}
+                  </span>
+                  <div className="flex h-9 w-9 items-center justify-center rounded-full text-white/85 transition hover:bg-white/15 hover:text-white cursor-pointer">
+                    <User className=" h-4 w-4" />
+                  </div>
+                </div>
+              </Link>
 
               <button
                 type="button"
