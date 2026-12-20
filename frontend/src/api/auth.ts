@@ -1,4 +1,4 @@
-import { RegisterPayload, LoginPayload, UserResponse } from "@/src/types/auth";
+import { RegisterPayload, LoginPayload, UserResponse, UpdateProfilePayload } from "@/src/types/auth";
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
 
@@ -69,5 +69,32 @@ export async function logoutUser(): Promise<void> {
     if (!response.ok){
         throw new Error("Erreur lors de la déconnexion.")
     }
+
+}
+
+export async function updateProfile(payload: UpdateProfilePayload): Promise<UserResponse> {
+
+    const response = await fetch(`${API_BASE_URL}/api/auth/me`,{
+        method: "PATCH",
+        headers: {"Content-Type": "application/json"},
+        credentials: "include",
+        body: JSON.stringify(payload)
+    })
+
+    const data = await response.json()
+
+    if (!response.ok) {
+        let message = "Erreur lors de la mise à jour du profil.";
+
+        if (typeof data.detail === "string"){
+            message=data.detail;
+
+        } else if (Array.isArray(data.detail) && data.detail[0]?.msg) { 
+            message = data.detail[0].msg;
+        } 
+        throw new Error(message);
+    }
+
+    return data;
 
 }
