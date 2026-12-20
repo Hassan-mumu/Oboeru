@@ -1,13 +1,16 @@
-import uuid
-from datetime import datetime
-from typing import Optional
-
 from fastapi import APIRouter, Depends, HTTPException, Response, status
-from pydantic import BaseModel, ConfigDict, EmailStr, Field
 from sqlalchemy.orm import Session
 
 from database import get_db
 from models import Utilisateur
+
+from shemas.auth import (
+    RegisterRequest,
+    UserResponse,
+    LoginRequest,
+    UpdateProfileRequest
+)
+
 from services.auth_service import (
     COOKIE_NAME,
     COOKIE_SECURE,
@@ -20,25 +23,6 @@ from services.auth_service import (
 
 router = APIRouter(prefix="/api/auth", tags=["Authentification"])
 
-
-class RegisterRequest(BaseModel):
-    email: EmailStr
-    mot_de_passe: str = Field(min_length=8, max_length=72)
-    nom_complet: Optional[str] = Field(default=None, max_length=120)
-
-
-class UserResponse(BaseModel):
-    model_config = ConfigDict(from_attributes=True)
-
-    user_id: uuid.UUID
-    email: EmailStr
-    nom_complet: Optional[str]
-    role: str
-    plan_abonnement: str
-    preferences_globales: dict
-    date_creation: datetime
-
-
 @router.post("/register", response_model=UserResponse, status_code=status.HTTP_201_CREATED)
 def register(payload: RegisterRequest, response: Response, db: Session = Depends(get_db)):
     """Crée un compte apprenant (US-101), pose le cookie JWT HttpOnly et renvoie l'utilisateur."""    
@@ -46,7 +30,9 @@ def register(payload: RegisterRequest, response: Response, db: Session = Depends
 
     user_exist = db.query(Utilisateur).filter(Utilisateur.email == email_normalise).first()
     if user_exist :
-        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Un compte existe déjà avec cette adresse e-mail.")
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT,
+                            detail="Un compte existe déjà avec cette adresse e-mail."
+                            )
    
     new_user = Utilisateur(
         email=email_normalise,
@@ -70,10 +56,6 @@ def register(payload: RegisterRequest, response: Response, db: Session = Depends
                         )
     
     return new_user
-
-class LoginRequest(BaseModel):
-    email: EmailStr
-    mot_de_passe: str = Field(min_length=1)
 
 @router.post("/login", response_model=UserResponse, status_code=status.HTTP_200_OK)
 def login(payload: LoginRequest, response: Response, db: Session = Depends(get_db)):
@@ -114,4 +96,28 @@ def logout(response: Response):
     )
 
     return {"message": "Déconnexion réussie."}
+
+@router.patch("/me", response_model=UserResponse, status_code=status.HTTP_200_OK)
+def update_me(
+    payload: UpdateProfileRequest,
+    current_user: Utilisateur = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Met à jour le nom complet et/ou l'adresse e-mail de l'utilisateur connecté (US-106)."""
     
+    if payload.email is not None :
+        new_email = payload.email.strip().lower()
+        if new_email != current_user.email :
+            user_found = db.query(Utilisateur).filter(Utilisateur.email == new_email).first()
+            if user_found :
+                raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Cette adresse e-mail est déjà utilisée.")
+            else:
+                current_user.email = new_email
+
+    if payload.nom_complet is not None :
+        new_name = payload.nom_complet.strip()
+        current_user.nom_complet = new_name or None
+
+    db.commit()
+    db.refresh(current_user)
+    return current_user
