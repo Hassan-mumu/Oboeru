@@ -4,7 +4,7 @@ from sqlalchemy.orm import Session
 from database import get_db
 from models import Utilisateur
 
-from shemas.auth import (
+from schemas.auth import (
     RegisterRequest,
     UserResponse,
     LoginRequest,

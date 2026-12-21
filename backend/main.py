@@ -6,7 +6,6 @@ from fastapi.middleware.cors import CORSMiddleware
 load_dotenv()
 
 from database import Base, engine
-import models  
 from routes.auth import router as auth_router
 from routes.generation import router as generation_router
 from routes.importation import router as importation_router

@@ -7,7 +7,7 @@ from fastapi import APIRouter, BackgroundTasks, Depends
 from fastapi.responses import FileResponse, StreamingResponse
 from models import Utilisateur
 
-from shemas.generation import GenerationPayload
+from schemas.generation import GenerationPayload
 from services.audio_mixer import generer_export_statique, generer_lecon_dynamique
 from services.tts_services import generer_audio_mot
 from services.auth_service import get_current_user_optional
