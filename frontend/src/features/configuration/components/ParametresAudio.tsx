@@ -5,9 +5,21 @@ import { Pause, Play } from "lucide-react";
 import Card from "@/src/components/ui/Card";
 import Button from "@/src/components/ui/Button";
 import AlertMessage from "@/src/components/ui/AlertMessage";
-import {ParametresAudioProps} from "@/src/types/generation"
+import SegmentedBar from "@/src/components/ui/SegmentedBar";
+import SpeedSelector from "@/src/components/ui/SpeedSelector";
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
+
+interface ParametresAudioProps {
+  voix: string;
+  setVoix: (val: string) => void;
+  volume: number;
+  setVolume: (val: number) => void;
+  vitesse: number;
+  setVitesse: (val: number) => void;
+  silence: number;
+  setSilence: (val: number) => void;
+}
 
 export default function ParametresAudio({
   voix,
@@ -24,12 +36,13 @@ export default function ParametresAudio({
   const [audioError, setAudioError] = useState<string | null>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
 
-  const getProgressStyle = (value: number, min: number, max: number) => {
-    const percentage = ((value - min) / (max - min)) * 100;
-    return {
-      background: `linear-gradient(to right, #2A5B45 ${percentage}%, #e5e7eb ${percentage}%)`,
-    };
-  };
+  // Applique le volume et la vitesse en direct si un aperçu est en cours de lecture
+  useEffect(() => {
+    if (audioRef.current) {
+      audioRef.current.volume = Math.min(1, Math.max(0, volume / 100));
+      audioRef.current.playbackRate = vitesse;
+    }
+  }, [volume, vitesse]);
 
   const handleVoixChange = (newVoix: string) => {
     if (audioRef.current) {
@@ -59,6 +72,8 @@ export default function ParametresAudio({
     }
 
     const audio = new Audio(url);
+    audio.volume = Math.min(1, Math.max(0, volume / 100));
+    audio.playbackRate = vitesse;
     audioRef.current = audio;
 
     audio.onloadeddata = () => {
@@ -112,66 +127,31 @@ export default function ParametresAudio({
 
         <div className="h-px w-full bg-gray-100" />
 
-        {/* Curseur : Volume */}
-        <div className="flex items-center gap-4">
-          <label htmlFor="volume" className="w-20 text-sm font-medium text-gray-700">
-            Volume
-          </label>
-          <input
-            id="volume"
-            type="range"
-            min="0"
-            max="200"
-            value={volume}
-            onChange={(e) => setVolume(Number(e.target.value))}
-            style={getProgressStyle(volume, 0, 200)}
-            className="h-2 flex-1 cursor-pointer appearance-none rounded-lg accent-[#2A5B45]"
-          />
-          <span className="w-16 text-right text-sm font-medium text-gray-700">
-            {volume}%
-          </span>
-        </div>
+        <SegmentedBar
+          label="Volume"
+          value={volume}
+          min={0}
+          max={100}
+          step={5}
+          onChange={setVolume}
+          formatValue={(v) => `${v}%`}
+        />
 
-        {/* Curseur : Vitesse */}
-        <div className="flex items-center gap-4">
-          <label htmlFor="vitesse" className="w-20 text-sm font-medium text-gray-700">
-            Vitesse
-          </label>
-          <input
-            id="vitesse"
-            type="range"
-            min="50"
-            max="200"
-            value={vitesse}
-            onChange={(e) => setVitesse(Number(e.target.value))}
-            style={getProgressStyle(vitesse, 50, 200)}
-            className="h-2 flex-1 cursor-pointer appearance-none rounded-lg accent-[#2A5B45]"
-          />
-          <span className="w-16 text-right text-sm font-medium text-gray-700">
-            {vitesse}%
-          </span>
-        </div>
+        <SpeedSelector
+          label="Vitesse de lecture"
+          value={vitesse}
+          onChange={setVitesse}
+        />
 
-        {/* Curseur : Silence */}
-        <div className="flex items-center gap-4">
-          <label htmlFor="silence" className="w-20 text-sm font-medium text-gray-700">
-            Silence
-          </label>
-          <input
-            id="silence"
-            type="range"
-            min="0"
-            max="10"
-            step="0.5"
-            value={silence}
-            onChange={(e) => setSilence(Number(e.target.value))}
-            style={getProgressStyle(silence, 0, 10)}
-            className="h-2 flex-1 cursor-pointer appearance-none rounded-lg accent-[#2A5B45]"
-          />
-          <span className="w-16 text-right text-sm font-medium text-gray-700">
-            {silence} sec
-          </span>
-        </div>
+        <SegmentedBar
+          label="Silence entre les phrases"
+          value={silence}
+          min={0}
+          max={10}
+          step={0.5}
+          onChange={setSilence}
+          formatValue={(v) => `${v} sec`}
+        />
 
         {/* Bouton d'aperçu */}
         <div className="pt-2">
@@ -181,7 +161,9 @@ export default function ParametresAudio({
             onClick={handleTogglePlay}
             isLoading={isLoading}
             loadingText="Génération de l'audio..."
-            aria-label={isPlaying ? "Mettre l'aperçu en pause" : "Écouter l'aperçu"}
+            aria-label={
+              isPlaying ? "Mettre l'aperçu en pause" : "Écouter l'aperçu"
+            }
           >
             {isPlaying ? (
               <>

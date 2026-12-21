@@ -73,7 +73,7 @@ function ConfigurationContent({
   // 1. États initialisés directement depuis les préférences globales (ou valeurs par défaut)
   const [voix, setVoix] = useState<string>(initialPrefs?.voix ?? "nova");
   const [volume, setVolume] = useState<number>(initialPrefs?.volume ?? 100);
-  const [vitesse, setVitesse] = useState<number>(initialPrefs?.vitesse ?? 110);
+  const [vitesse, setVitesse] = useState<number>(initialPrefs?.vitesse ?? 1);
   const [silence, setSilence] = useState<number>(initialPrefs?.silence ?? 3);
 
   // 2. États pour ParametresSortie

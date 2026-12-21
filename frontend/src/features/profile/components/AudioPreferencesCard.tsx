@@ -5,6 +5,7 @@ import {
   LangueTraduction,
   UpdatePreferencesPayload,
   UserResponse,
+  VitesseAudio,
   VoixAudio,
 } from "@/src/types/auth";
 import { updatePreferences } from "@/src/api/auth";
@@ -12,6 +13,8 @@ import { useAuth } from "@/src/features/auth/context/AuthContext";
 import Card from "@/src/components/ui/Card";
 import AlertMessage from "@/src/components/ui/AlertMessage";
 import Button from "@/src/components/ui/Button";
+import SegmentedBar from "@/src/components/ui/SegmentedBar";
+import SpeedSelector from "@/src/components/ui/SpeedSelector";
 
 interface AudioPreferencesCardProps {
   user: UserResponse;
@@ -23,63 +26,71 @@ export default function AudioPreferencesCard({
   const { refreshUser } = useAuth();
   const prefs = user.preferences_globales;
 
-    const [voix,setVoix] = useState(prefs.voix)
-    const [volume, setVolume] = useState(prefs.volume)
-    const [vitesse, setVitesse] = useState(prefs.vitesse)
-    const [silence, setSilence] = useState(prefs.silence)
-    const [utiliserTraduction,setUtiliserTraduction] = useState(prefs.utiliser_traduction)
-    const [langueTraduction, setLangueTraduction] = useState(prefs.langue_traduction)
+  const [voix, setVoix] = useState<VoixAudio>(prefs.voix);
+  const [volume, setVolume] = useState<number>(prefs.volume);
+  const [vitesse, setVitesse] = useState<VitesseAudio>(prefs.vitesse);
+  const [silence, setSilence] = useState<number>(prefs.silence);
+  const [utiliserTraduction, setUtiliserTraduction] = useState<boolean>(
+    prefs.utiliser_traduction
+  );
+  const [langueTraduction, setLangueTraduction] = useState<LangueTraduction>(
+    prefs.langue_traduction
+  );
 
-    const [isSubmitting, setIsSubmitting] = useState(false)
-    const [error, setError] = useState<string | null>(null)
-    const [successMessage, setSuccessMessage] = useState<string | null>(null)
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
-    const hasChangeVoix = voix !== prefs.voix
-    const hasChangeVolume = volume !== prefs.volume
-    const hasChangeVitesse = vitesse !== prefs.vitesse
-    const hasChangeSilence = silence !== prefs.silence
-    const hasChangeUtiliserTraduction = utiliserTraduction !== prefs.utiliser_traduction
-    const hasChangeLangueTraduction = langueTraduction !== prefs.langue_traduction
+  const hasChangeVoix = voix !== prefs.voix;
+  const hasChangeVolume = volume !== prefs.volume;
+  const hasChangeVitesse = vitesse !== prefs.vitesse;
+  const hasChangeSilence = silence !== prefs.silence;
+  const hasChangeUtiliserTraduction =
+    utiliserTraduction !== prefs.utiliser_traduction;
+  const hasChangeLangueTraduction =
+    langueTraduction !== prefs.langue_traduction;
 
-    const hasChanges = hasChangeVoix || hasChangeVolume || hasChangeVitesse || hasChangeSilence || hasChangeUtiliserTraduction || hasChangeLangueTraduction
-
-  const getProgressStyle = (value: number, min: number, max: number) => {
-    const percentage = ((value - min) / (max - min)) * 100;
-    return {
-      background: `linear-gradient(to right, #2A5B45 ${percentage}%, #e5e7eb ${percentage}%)`,
-    };
-  };
+  const hasChanges =
+    hasChangeVoix ||
+    hasChangeVolume ||
+    hasChangeVitesse ||
+    hasChangeSilence ||
+    hasChangeUtiliserTraduction ||
+    hasChangeLangueTraduction;
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    if (!hasChanges) return;
 
-    if (!hasChanges){return;}
     try {
       setError(null);
       setSuccessMessage(null);
       setIsSubmitting(true);
 
-      const payload : UpdatePreferencesPayload = {}
-      if (hasChangeVoix){payload.voix = voix;}
-      if (hasChangeVolume){payload.volume = volume;}
-      if (hasChangeVitesse){payload.vitesse = vitesse;}
-      if (hasChangeSilence){payload.silence = silence;}
-      if (hasChangeUtiliserTraduction){payload.utiliser_traduction = utiliserTraduction}
-      if (hasChangeLangueTraduction){payload.langue_traduction = langueTraduction}
+      const payload: UpdatePreferencesPayload = {};
+      if (hasChangeVoix) payload.voix = voix;
+      if (hasChangeVolume) payload.volume = volume;
+      if (hasChangeVitesse) payload.vitesse = vitesse;
+      if (hasChangeSilence) payload.silence = silence;
+      if (hasChangeUtiliserTraduction) {
+        payload.utiliser_traduction = utiliserTraduction;
+      }
+      if (hasChangeLangueTraduction) {
+        payload.langue_traduction = langueTraduction;
+      }
 
       await updatePreferences(payload);
       await refreshUser();
       setSuccessMessage("Les préférences ont été mises à jour.");
-
-    }catch (err) {
-      let error_message = "Une erreur est survenue lors de l'envoi.";
-      if (err instanceof Error){ error_message = err.message;}
-      setError(error_message);
-
-    }finally{
+    } catch (err) {
+      let errorMessage = "Une erreur est survenue lors de l'envoi.";
+      if (err instanceof Error) {
+        errorMessage = err.message;
+      }
+      setError(errorMessage);
+    } finally {
       setIsSubmitting(false);
     }
-
   }
 
   return (
@@ -119,66 +130,34 @@ export default function AudioPreferencesCard({
           </select>
         </div>
 
-        {/* Volume */}
-        <div className="space-y-1.5">
-          <div className="flex items-center justify-between text-sm">
-            <label htmlFor="pref-volume" className="font-medium text-gray-700">
-              Volume
-            </label>
-            <span className="font-medium text-gray-600">{volume}%</span>
-          </div>
-          <input
-            id="pref-volume"
-            type="range"
-            min="0"
-            max="200"
-            value={volume}
-            onChange={(e) => setVolume(Number(e.target.value))}
-            style={getProgressStyle(volume, 0, 200)}
-            className="h-2 w-full cursor-pointer appearance-none rounded-lg accent-[#2A5B45]"
-          />
-        </div>
+        {/* Volume : 0 à 100% par pas de 5 */}
+        <SegmentedBar
+          label="Volume"
+          value={volume}
+          min={0}
+          max={100}
+          step={5}
+          onChange={setVolume}
+          formatValue={(v) => `${v}%`}
+        />
 
-        {/* Vitesse de lecture */}
-        <div className="space-y-1.5">
-          <div className="flex items-center justify-between text-sm">
-            <label htmlFor="pref-vitesse" className="font-medium text-gray-700">
-              Vitesse de lecture
-            </label>
-            <span className="font-medium text-gray-600">{vitesse}%</span>
-          </div>
-          <input
-            id="pref-vitesse"
-            type="range"
-            min="50"
-            max="200"
-            value={vitesse}
-            onChange={(e) => setVitesse(Number(e.target.value))}
-            style={getProgressStyle(vitesse, 50, 200)}
-            className="h-2 w-full cursor-pointer appearance-none rounded-lg accent-[#2A5B45]"
-          />
-        </div>
+        {/* Vitesse : paliers conventionnels */}
+        <SpeedSelector
+          label="Vitesse de lecture"
+          value={vitesse}
+          onChange={setVitesse}
+        />
 
-        {/* Silence entre les phrases */}
-        <div className="space-y-1.5">
-          <div className="flex items-center justify-between text-sm">
-            <label htmlFor="pref-silence" className="font-medium text-gray-700">
-              Silence entre les phrases
-            </label>
-            <span className="font-medium text-gray-600">{silence} sec</span>
-          </div>
-          <input
-            id="pref-silence"
-            type="range"
-            min="0"
-            max="10"
-            step="0.5"
-            value={silence}
-            onChange={(e) => setSilence(Number(e.target.value))}
-            style={getProgressStyle(silence, 0, 10)}
-            className="h-2 w-full cursor-pointer appearance-none rounded-lg accent-[#2A5B45]"
-          />
-        </div>
+        {/* Silence : 0 à 10 sec par pas de 0.5 */}
+        <SegmentedBar
+          label="Silence entre les phrases"
+          value={silence}
+          min={0}
+          max={10}
+          step={0.5}
+          onChange={setSilence}
+          formatValue={(v) => `${v} sec`}
+        />
 
         <div className="h-px w-full bg-gray-100" />
 

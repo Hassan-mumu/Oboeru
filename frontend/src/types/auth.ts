@@ -46,10 +46,13 @@ export interface UpdateProfilePayload {
 export type VoixAudio = "nova" | "alloy" | "onyx";
 export type LangueTraduction = "" | "fr" | "en";
 
+export const VITESSES_DISPONIBLES = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 2] as const;
+export type VitesseAudio = (typeof VITESSES_DISPONIBLES)[number];
+
 export interface PreferencesGlobales {
   voix: VoixAudio;
   volume: number;
-  vitesse: number;
+  vitesse: VitesseAudio;
   silence: number;
   utiliser_traduction: boolean;
   langue_traduction: LangueTraduction;
