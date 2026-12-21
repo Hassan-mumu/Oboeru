@@ -1,68 +1,68 @@
 import asyncio
 import json
 import uuid
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, Optional
 
-from fastapi import APIRouter, BackgroundTasks
+from fastapi import APIRouter, BackgroundTasks, Depends
 from fastapi.responses import FileResponse, StreamingResponse
-from pydantic import BaseModel
+from models import Utilisateur
 
-from services.audio_mixer import creer_piste_complet
+from shemas.generation import GenerationPayload
+from services.audio_mixer import generer_export_statique, generer_lecon_dynamique
 from services.tts_services import generer_audio_mot
+from services.auth_service import get_current_user_optional
 
 router = APIRouter(tags=["Génération Audio"])
-
-
-# --- Schémas Pydantic ---
-class ParametresAudio(BaseModel):
-    voix: str
-    volume: int
-    vitesse: int
-    silence: float
-
-
-class ParametresSortie(BaseModel):
-    utiliser_traduction: bool
-    langue_traduction: Optional[str] = ""
-    format: str
-
-
-class GenerationPayload(BaseModel):
-    lignes: List[Dict[str, Any]]
-    parametres_audio: ParametresAudio
-    parametres_sortie: ParametresSortie
-
 
 # État en mémoire des générations en cours
 taches_actives: Dict[str, Dict[str, Any]] = {}
 
 
-def tache_generation_arriere_plan(task_id: str, payload: GenerationPayload):
+def tache_generation_arriere_plan(task_id: str, payload: GenerationPayload, user_id: uuid.UUID | None):
     """Fonction exécutée en arrière-plan par FastAPI."""
     def mettre_a_jour_statut(pourcentage: int, message: str):
         taches_actives[task_id]["pourcentage"] = pourcentage
         taches_actives[task_id]["message"] = message
+        
+    if user_id:
+        resultat = generer_lecon_dynamique(
+            user_id=user_id,
+            titre=payload.titre,
+            lignes=payload.lignes,
+            parametres_audio=payload.parametres_audio.model_dump(),
+            parametres_sortie=payload.parametres_sortie.model_dump(),
+            source_import=payload.source_import,
+            colonne_source=payload.colonne_source,
+            colonne_traduction=payload.colonne_traduction,
+            callback_progression=mettre_a_jour_statut,
+            )
+        
+        if resultat["succes"]:
+            taches_actives[task_id]["mode"] = "dynamique"
+            taches_actives[task_id]["lecon_id"] = resultat["lecon_id"]
+        else:
+            taches_actives[task_id]["erreur"] = resultat["erreur"]
+    
+    else:
+        
+        resultat = generer_export_statique(
+            lignes=payload.lignes,
+            voix=payload.parametres_audio.voix,
+            volume=payload.parametres_audio.volume,
+            vitesse=payload.parametres_audio.vitesse,
+            silence_sec=payload.parametres_audio.silence,
+            utiliser_trad=payload.parametres_sortie.utiliser_traduction,
+            fichier_sortie=f"Lecon_{task_id}.mp3",
+            callback_progression=mettre_a_jour_statut,
+        )
 
-    vitesse_ratio = payload.parametres_audio.vitesse / 100.0
-    nom_fichier_final = f"Lecon_{task_id}.mp3"
-
-    resultat = creer_piste_complet(
-        lignes=payload.lignes,
-        voix=payload.parametres_audio.voix,
-        volume=payload.parametres_audio.volume,
-        vitesse=vitesse_ratio,
-        silence_sec=payload.parametres_audio.silence,
-        utiliser_trad=payload.parametres_sortie.utiliser_traduction,
-        fichier_sortie=nom_fichier_final,
-        callback_progression=mettre_a_jour_statut,
-    )
+        if resultat["succes"]:
+            taches_actives[task_id]["mode"] = "statique"
+            taches_actives[task_id]["chemin_fichier"] = resultat["chemin"]
+        else:
+            taches_actives[task_id]["erreur"] = resultat["erreur"]
 
     taches_actives[task_id]["termine"] = True
-    if resultat["succes"]:
-        taches_actives[task_id]["chemin_fichier"] = resultat["chemin"]
-    else:
-        taches_actives[task_id]["erreur"] = resultat["erreur"]
-
 
 @router.get("/test-tts/")
 async def tester_voix(
@@ -82,7 +82,14 @@ async def tester_voix(
 
 
 @router.post("/api/generer-lecon/")
-async def api_generer_lecon(payload: GenerationPayload, background_tasks: BackgroundTasks):
+async def api_generer_lecon(payload: GenerationPayload,
+                            background_tasks: BackgroundTasks,
+                            current_user: Optional[Utilisateur] = Depends(get_current_user_optional) ):
+    
+    user_id = None
+    if current_user:
+        user_id = current_user.user_id
+    
     task_id = str(uuid.uuid4())  
 
     taches_actives[task_id] = {
@@ -91,7 +98,7 @@ async def api_generer_lecon(payload: GenerationPayload, background_tasks: Backgr
         "termine": False,
     }
 
-    background_tasks.add_task(tache_generation_arriere_plan, task_id, payload)
+    background_tasks.add_task(tache_generation_arriere_plan, task_id, payload, user_id)
     return {"task_id": task_id, "message": "Génération démarrée"}
 
 

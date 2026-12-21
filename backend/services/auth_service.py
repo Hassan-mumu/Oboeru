@@ -7,6 +7,7 @@ import jwt
 from dotenv import load_dotenv
 from fastapi import Depends, HTTPException, Request, status
 from sqlalchemy.orm import Session
+from typing import Optional
 
 from database import get_db
 from models import Utilisateur
@@ -66,3 +67,9 @@ def get_current_user( request: Request, db: Session = Depends(get_db),) -> Utili
         raise HTTPException(status_code=401, detail="Utilisateur introuvable.")
     
     return user
+
+def get_current_user_optional( request: Request, db: Session = Depends(get_db),) -> Optional[Utilisateur]:
+    try:
+        return get_current_user(request, db)
+    except HTTPException :
+        return None
