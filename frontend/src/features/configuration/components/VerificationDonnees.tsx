@@ -1,27 +1,29 @@
 "use client";
 
-import React, { useState } from "react";
 import { DonneesImportees } from "@/src/types/importation";
 import Card from "@/src/components/ui/Card";
 
+
 interface VerificationDonneesProps {
   donnees: DonneesImportees;
+  nomProjet: string;
+  setNomProjet:(val: string) => void
+  sourceCol: string;
+  setSourceCol:(val: string) => void
+  tradCol: string;
+  setTradCol:(val: string) => void
 }
 
 export default function VerificationDonnees({
   donnees,
+  nomProjet,
+  setNomProjet,
+  sourceCol,
+  setSourceCol,
+  tradCol,
+  setTradCol,
 }: VerificationDonneesProps) {
-  const [nomProjet, setNomProjet] = useState(
-    donnees.nom_fichier.replace(".xlsx", "").replace(".csv", "")
-  );
-
-  const [sourceCol, setSourceCol] = useState<string>(
-    donnees.colonnes_detectees[0] || ""
-  );
-  const [tradCol, setTradCol] = useState<string>(
-    donnees.colonnes_detectees[1] || ""
-  );
-
+ 
   const handleSourceChange = (newCol: string) => {
     setSourceCol(newCol);
     if (newCol === tradCol) setTradCol("");

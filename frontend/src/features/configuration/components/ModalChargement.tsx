@@ -4,16 +4,29 @@ import { Loader2, CheckCircle2, XCircle } from "lucide-react";
 import Card from "@/src/components/ui/Card";
 import Button from "@/src/components/ui/Button";
 import AlertMessage from "@/src/components/ui/AlertMessage";
-import {ModalChargementProps} from "@/src/types/generation"
+import { ModalChargementProps } from "@/src/types/generation";
 
 export default function ModalChargement({
   isOpen,
   pourcentage,
   message,
   erreur,
+  mode,
   onFermer,
 }: ModalChargementProps) {
   if (!isOpen) return null;
+
+  const isSuccess = pourcentage === 100 && !erreur;
+
+  const getSuccessSubtitle = () => {
+    if (mode === "dynamique") {
+      return "Votre collection audio a été enregistrée dans votre espace personnel.";
+    }
+    if (mode === "statique") {
+      return "Le téléchargement de votre fichier MP3 a démarré.";
+    }
+    return message;
+  };
 
   return (
     <div
@@ -27,11 +40,17 @@ export default function ModalChargement({
           <h2 className="mb-2 text-xl font-bold text-gray-900">
             {erreur
               ? "Oups ! Un problème est survenu"
-              : pourcentage === 100
-                ? "Votre leçon est prête !"
+              : isSuccess
+                ? mode === "dynamique"
+                  ? "Leçon enregistrée !"
+                  : "Votre leçon est prête !"
                 : "Création de votre leçon..."}
           </h2>
-          {message && <p className="text-sm text-gray-500">{message}</p>}
+          {(isSuccess || message) && (
+            <p className="text-sm text-gray-500">
+              {isSuccess ? getSuccessSubtitle() : message}
+            </p>
+          )}
         </div>
 
         {/* Contenu central (Erreur / Succès / Progression) */}
@@ -41,7 +60,7 @@ export default function ModalChargement({
               <XCircle className="h-14 w-14 text-red-500" />
               <AlertMessage variant="error" message={erreur} className="w-full" />
             </>
-          ) : pourcentage === 100 ? (
+          ) : isSuccess ? (
             <CheckCircle2 className="h-16 w-16 text-[#2A5B45]" />
           ) : (
             <div className="w-full space-y-5">

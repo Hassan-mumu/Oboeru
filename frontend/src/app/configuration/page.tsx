@@ -10,12 +10,12 @@ import Button from "@/src/components/ui/Button";
 import PageLoader from "@/src/components/ui/PageLoader";
 import { useAuth } from "@/src/features/auth/context/AuthContext";
 import { PreferencesGlobales } from "@/src/types/auth";
+
 import { DonneesImportees } from "@/src/types/importation";
-import {
-  startGeneration,
-  getProgressionUrl,
-  getDownloadUrl,
-} from "@/src/api/generation";
+import {GenerationPayload, ModeGeneration, ProgressionEvent } from "@/src/types/generation"
+
+import { startGeneration, getProgressionUrl, getDownloadUrl,} from "@/src/api/generation";
+
 
 export default function ConfigurationPage() {
   const router = useRouter();
@@ -70,6 +70,16 @@ function ConfigurationContent({
 }: ConfigurationContentProps) {
   const router = useRouter();
 
+  const [nomProjet, setNomProjet] = useState(
+      donnees.nom_fichier.replace(/\.[^/.]+$/, "")
+    );
+  const [sourceCol, setSourceCol] = useState<string>(
+    donnees.colonnes_detectees[0] ?? ""
+  );
+  const [tradCol, setTradCol] = useState<string>(
+    donnees.colonnes_detectees[1] ?? ""
+  );
+
   // 1. États initialisés directement depuis les préférences globales (ou valeurs par défaut)
   const [voix, setVoix] = useState<string>(initialPrefs?.voix ?? "nova");
   const [volume, setVolume] = useState<number>(initialPrefs?.volume ?? 100);
@@ -88,6 +98,7 @@ function ConfigurationContent({
   const [isGenerating, setIsGenerating] = useState<boolean>(false);
   const [isModalOpen, setIsModalOpen] = useState<boolean>(false);
   const [progression, setProgression] = useState<number>(0);
+  const [modeGeneration, setModeGeneration] = useState<ModeGeneration | undefined>(undefined);
   const [messageProgression, setMessageProgression] = useState<string>("");
   const [erreurProgression, setErreurProgression] = useState<string | null>(
     null
@@ -97,10 +108,17 @@ function ConfigurationContent({
     setIsGenerating(true);
     setIsModalOpen(true);
     setProgression(0);
+    setModeGeneration(undefined)
     setMessageProgression("Connexion au serveur...");
     setErreurProgression(null);
 
-    const payload = {
+    const extension = donnees.nom_fichier.split(".").pop()?.toLowerCase() 
+
+    const payload : GenerationPayload = {
+      titre: nomProjet.trim() || "Leçon Oboeru" ,
+      source_import: extension === "csv" || extension === "txt" ? extension : "excel",
+      colonne_source: sourceCol || undefined,
+      colonne_traduction: tradCol || undefined,
       lignes: donnees.donnees,
       parametres_audio: { voix, volume, vitesse, silence },
       parametres_sortie: {
@@ -115,7 +133,7 @@ function ConfigurationContent({
       const eventSource = new EventSource(getProgressionUrl(task_id));
 
       eventSource.onmessage = (event) => {
-        const data = JSON.parse(event.data);
+        const data : ProgressionEvent = JSON.parse(event.data);
 
         if (data.erreur) {
           setErreurProgression(data.erreur);
@@ -129,9 +147,10 @@ function ConfigurationContent({
 
         if (data.termine) {
           eventSource.close();
+          setModeGeneration(data.mode)
           setIsGenerating(false);
 
-          if (!data.erreur) {
+          if (!data.erreur && data.mode === "statique") {
             window.location.href = getDownloadUrl(task_id);
           }
         }
@@ -157,7 +176,15 @@ function ConfigurationContent({
       <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-2">
         {/* Colonne gauche */}
         <div className="flex flex-col">
-          <VerificationDonnees donnees={donnees} />
+          <VerificationDonnees 
+            donnees={donnees}
+            nomProjet={nomProjet}
+            setNomProjet={setNomProjet}
+            sourceCol={sourceCol}
+            setSourceCol={setSourceCol}
+            tradCol={tradCol}
+            setTradCol={setTradCol}
+          />
         </div>
 
         {/* Colonne droite */}
@@ -198,6 +225,7 @@ function ConfigurationContent({
       <ModalChargement
         isOpen={isModalOpen}
         pourcentage={progression}
+        mode={modeGeneration}
         message={messageProgression}
         erreur={erreurProgression}
         onFermer={() => {
