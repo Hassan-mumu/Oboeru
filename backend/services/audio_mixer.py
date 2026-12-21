@@ -95,7 +95,7 @@ def creer_piste_complet(lignes: list, voix: str, volume: int, vitesse: float, si
             else:
                 print(f"Erreur de génération pour la ligne {i}")
                 
-        # --- NOUVEAU : Phase d'assemblage (80% à 90%) ---
+        # --- Phase d'assemblage (80% à 90%) ---
         if callback_progression:
             callback_progression(85, "Assemblage et mixage final en cours...")
 

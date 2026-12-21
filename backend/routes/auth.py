@@ -8,7 +8,8 @@ from shemas.auth import (
     RegisterRequest,
     UserResponse,
     LoginRequest,
-    UpdateProfileRequest
+    UpdateProfileRequest,
+    UpdatePreferencesRequest
 )
 
 from services.auth_service import (
@@ -120,4 +121,22 @@ def update_me(
 
     db.commit()
     db.refresh(current_user)
+    return current_user
+
+@router.patch("/me/preferences", response_model=UserResponse, status_code=status.HTTP_200_OK)
+def update_my_preferences(
+    payload: UpdatePreferencesRequest,
+    current_user: Utilisateur = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Met à jour tout ou partie des préférences globales de l'utilisateur connecté (US-107)."""
+    
+    preference = current_user.preferences_globales or {}
+
+    update = payload.model_dump(exclude_none=True) # extrait les champs qui ne sont pas None
+    current_user.preferences_globales = {**preference, **update} # fusione seulement les nouveau champs sur celui actuel
+    
+    db.commit()
+    db.refresh(current_user)
+    
     return current_user
