@@ -9,6 +9,7 @@ from database import Base, engine
 from routes.auth import router as auth_router
 from routes.generation import router as generation_router
 from routes.importation import router as importation_router
+from routes.lecon import router as lecon_router
 
 Base.metadata.create_all(bind=engine)
 
@@ -30,3 +31,4 @@ app.add_middleware(
 app.include_router(importation_router)
 app.include_router(generation_router)
 app.include_router(auth_router)
+app.include_router(lecon_router)
