@@ -7,6 +7,7 @@ export default defineConfig({
     tsconfigPaths: true,
   },
   test: {
+    pool: "vmThreads",
     environment: "jsdom",
     setupFiles: ["./vitest.setup.mjs"],
     include: ["src/**/*.{test,spec}.{ts,tsx}"],
