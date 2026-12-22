@@ -1,11 +1,12 @@
 import os
 import re
-from pathlib import Path
-from pydub import AudioSegment
 import math
 import shutil
 import uuid
+
 from typing import Any, Callable, Dict, List, Optional
+from pathlib import Path
+from pydub import AudioSegment
 
 from database import SessionLocal
 from models.contenu import Lecon, Mot
@@ -46,12 +47,14 @@ def assembler_paire_audio(chemin_audio_1: str, chemin_audio_2: str, duree_silenc
         return {"succes": False, "erreur": str(e)}
     
     
-def nettoyer_texte(texte:str):
-    if not isinstance(texte,str):
+def nettoyer_texte(texte: str) -> str:
+    if not isinstance(texte, str):
         return ""
-    texte_propre = re.sub(r"\(.*?\)","", texte)
-    
-    return texte_propre
+    # Supprime les notes entre (), （）, [] et 【】
+    texte_propre = re.sub(r"[\(（].*?[\)）]|\[.*?\]|【.*?】", "", texte, flags=re.DOTALL)
+    # Transforme uniquement " / " (avec espaces) en virgule pour une pause fluide à l'oral
+    texte_propre = re.sub(r"\s+/\s+", ", ", texte_propre)
+    return re.sub(r"\s+", " ", texte_propre).strip()
 
 def generer_export_statique(lignes: list,
                         voix: str,

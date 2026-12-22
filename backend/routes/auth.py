@@ -12,7 +12,7 @@ from schemas.auth import (
     UpdatePreferencesRequest
 )
 
-from services.auth_service import (
+from services.auth_services import (
     COOKIE_NAME,
     COOKIE_SECURE,
     JWT_EXPIRE_MINUTES,

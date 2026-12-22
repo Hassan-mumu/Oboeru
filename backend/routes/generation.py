@@ -10,7 +10,7 @@ from models import Utilisateur
 from schemas.generation import GenerationPayload
 from services.audio_mixer import generer_export_statique, generer_lecon_dynamique
 from services.tts_services import generer_audio_mot
-from services.auth_service import get_current_user_optional
+from services.auth_services import get_current_user_optional
 
 router = APIRouter(tags=["Génération Audio"])
 
@@ -130,9 +130,13 @@ async def telecharger_lecon(task_id: str):
 
     if "erreur" in etat:
         return {"erreur": etat["erreur"]}
+    
+    chemin_fichier = etat.get("chemin_fichier")
+    if not chemin_fichier:
+        return {"erreur": "Aucun fichier statique disponible pour cette tâche."}
 
     return FileResponse(
-        etat["chemin_fichier"],
+        chemin_fichier,
         media_type="audio/mpeg",
         filename="Ma_Lecon_Oboeru.mp3",
     )
