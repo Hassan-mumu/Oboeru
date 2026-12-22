@@ -130,9 +130,13 @@ async def telecharger_lecon(task_id: str):
 
     if "erreur" in etat:
         return {"erreur": etat["erreur"]}
+    
+    chemin_fichier = etat.get("chemin_fichier")
+    if not chemin_fichier:
+        return {"erreur": "Aucun fichier statique disponible pour cette tâche."}
 
     return FileResponse(
-        etat["chemin_fichier"],
+        chemin_fichier,
         media_type="audio/mpeg",
         filename="Ma_Lecon_Oboeru.mp3",
     )

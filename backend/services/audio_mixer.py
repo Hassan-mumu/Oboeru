@@ -1,11 +1,12 @@
 import os
 import re
-from pathlib import Path
-from pydub import AudioSegment
 import math
 import shutil
 import uuid
+
 from typing import Any, Callable, Dict, List, Optional
+from pathlib import Path
+from pydub import AudioSegment
 
 from database import SessionLocal
 from models.contenu import Lecon, Mot
