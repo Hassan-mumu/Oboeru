@@ -103,4 +103,47 @@ describe("api/lecons — getMesLecons", () => {
       "Impossible de charger vos médias."
     );
   });
+  
+  it("construit la query string avec search (nettoyé et encodé), format_export et sort", async () => {
+    const fetchMock = mockFetchJson(MOCK_LECONS, { ok: true, status: 200 });
+
+    await getMesLecons({
+      search: "  Japon & N5  ",
+      format_export: "mp3",
+      sort: "titre_asc",
+    });
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      `${API_BASE_URL}/api/lecons/?search=Japon+%26+N5&format_export=mp3&sort=titre_asc`,
+      {
+        method: "GET",
+        credentials: "include",
+      }
+    );
+  });
+
+  it("ignore un paramètre search composé uniquement d'espaces", async () => {
+    const fetchMock = mockFetchJson(MOCK_LECONS, { ok: true, status: 200 });
+
+    await getMesLecons({ search: "    " });
+
+    expect(fetchMock).toHaveBeenCalledWith(`${API_BASE_URL}/api/lecons/`, {
+      method: "GET",
+      credentials: "include",
+    });
+  });
+
+  it("n'inclut dans l'URL que les filtres réellement renseignés", async () => {
+    const fetchMock = mockFetchJson(MOCK_LECONS, { ok: true, status: 200 });
+
+    await getMesLecons({ format_export: "mp4" });
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      `${API_BASE_URL}/api/lecons/?format_export=mp4`,
+      {
+        method: "GET",
+        credentials: "include",
+      }
+    );
+  });
 });

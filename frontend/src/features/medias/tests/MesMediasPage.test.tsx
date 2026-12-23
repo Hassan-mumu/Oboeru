@@ -156,4 +156,113 @@ describe("MesMediasPage", () => {
     expect(await screen.findByText("Vocab_test")).toBeTruthy();
     expect(getMesLecons).toHaveBeenCalledTimes(2);
   });
+
+  it("applique le tri et le filtre de format en rappelant getMesLecons avec les bons paramètres", async () => {
+    vi.mocked(useAuth).mockReturnValue({
+      user: MOCK_USER,
+      isLoading: false,
+      refreshUser: vi.fn(),
+      logout: vi.fn(),
+    });
+    vi.mocked(getMesLecons).mockResolvedValue(MOCK_LECONS);
+
+    render(<MesMediasPage />);
+    expect(await screen.findByText("Vocab_test")).toBeTruthy();
+
+    fireEvent.change(screen.getByLabelText("Trier les projets"), {
+      target: { value: "titre_asc" },
+    });
+
+    await waitFor(() => {
+      expect(getMesLecons).toHaveBeenLastCalledWith({
+        search: undefined,
+        format_export: undefined,
+        sort: "titre_asc",
+      });
+    });
+
+    fireEvent.change(screen.getByLabelText("Filtrer par format"), {
+      target: { value: "mp4" },
+    });
+
+    await waitFor(() => {
+      expect(getMesLecons).toHaveBeenLastCalledWith({
+        search: undefined,
+        format_export: "mp4",
+        sort: "titre_asc",
+      });
+    });
+  });
+
+  it("applique un debounce sur la recherche avant d'appeler getMesLecons", async () => {
+    vi.mocked(useAuth).mockReturnValue({
+      user: MOCK_USER,
+      isLoading: false,
+      refreshUser: vi.fn(),
+      logout: vi.fn(),
+    });
+    vi.mocked(getMesLecons).mockResolvedValue(MOCK_LECONS);
+
+    render(<MesMediasPage />);
+    expect(await screen.findByText("Vocab_test")).toBeTruthy();
+    expect(getMesLecons).toHaveBeenCalledTimes(1);
+
+    fireEvent.change(screen.getByLabelText("Rechercher un projet"), {
+      target: { value: "japon" },
+    });
+
+    // Pas d'appel immédiat avant la fin du délai de 300 ms
+    expect(getMesLecons).toHaveBeenCalledTimes(1);
+
+    await waitFor(() => {
+      expect(getMesLecons).toHaveBeenLastCalledWith({
+        search: "japon",
+        format_export: undefined,
+        sort: "date_desc",
+      });
+    });
+  });
+
+  it("affiche l'état 'aucun résultat' quand un filtre actif ne renvoie rien et réinitialise les filtres au clic", async () => {
+    vi.mocked(useAuth).mockReturnValue({
+      user: MOCK_USER,
+      isLoading: false,
+      refreshUser: vi.fn(),
+      logout: vi.fn(),
+    });
+    vi.mocked(getMesLecons)
+      .mockResolvedValueOnce(MOCK_LECONS)
+      .mockResolvedValueOnce(MOCK_LECONS)
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce(MOCK_LECONS);
+
+    render(<MesMediasPage />);
+    expect(await screen.findByText("Vocab_test")).toBeTruthy();
+
+    fireEvent.change(screen.getByLabelText("Trier les projets"), {
+      target: { value: "date_asc" },
+    });
+    fireEvent.change(screen.getByLabelText("Filtrer par format"), {
+      target: { value: "mp4" },
+    });
+
+    expect(
+      await screen.findByText("Aucun média ne correspond à vos critères")
+    ).toBeTruthy();
+    expect(
+      screen.queryByText("Aucun média généré pour le moment")
+    ).toBeNull();
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Réinitialiser les filtres" })
+    );
+
+    expect(await screen.findByText("Vocab_test")).toBeTruthy();
+    expect(getMesLecons).toHaveBeenLastCalledWith({
+      search: undefined,
+      format_export: undefined,
+      sort: "date_desc",
+    });
+  });
+
 });
