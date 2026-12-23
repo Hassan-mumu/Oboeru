@@ -1,0 +1,159 @@
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import MesMediasPage from "@/src/app/mes-medias/page";
+import { getMesLecons } from "@/src/api/lecons";
+import { useAuth } from "@/src/features/auth/context/AuthContext";
+import {UserResponse} from '@/src/types/auth'
+import { LeconResume } from "@/src/types/lecons";
+
+const mockReplace = vi.fn();
+const mockRouter = { replace: mockReplace };
+
+vi.mock("next/navigation", () => ({
+  useRouter: () => mockRouter,
+}));
+
+
+vi.mock("@/src/features/auth/context/AuthContext", () => ({
+  useAuth: vi.fn(),
+}));
+
+vi.mock("@/src/api/lecons", () => ({
+  getMesLecons: vi.fn(),
+}));
+
+const MOCK_USER : UserResponse = {
+  user_id: "123e4567-e89b-12d3-a456-426614174000",
+  email: "alice@oboeru.be",
+  nom_complet: "Alice Dupont",
+  role: "apprenant",
+  plan_abonnement: "gratuit",
+  preferences_globales: {
+    voix: "nova",
+    volume: 100,
+    vitesse: 1.0,
+    silence: 3.0,
+    utiliser_traduction: true,
+    langue_traduction: "",
+  },
+  date_creation: "2026-12-22T15:00:00Z",
+};
+
+const MOCK_LECONS: LeconResume[] = [
+  {
+    lecon_id: "123e4567-e89b-12d3-a456-426614174001",
+    titre: "Vocab_test",
+    format_export: "mp3",
+    source_import: "excel",
+    nb_ecoutes: 0,
+    nb_mots: 14,
+    date_creation: "2026-12-21T12:00:00Z",
+  },
+  {
+    lecon_id: "123e4567-e89b-12d3-a456-426614174002",
+    titre: "JLPT N5 - Verbes",
+    format_export: "mp4",
+    source_import: "csv",
+    nb_ecoutes: 2,
+    nb_mots: 20,
+    date_creation: "2026-12-20T12:00:00Z",
+  },
+];
+
+afterEach(() => {
+  cleanup();
+  vi.clearAllMocks();
+});
+
+describe("MesMediasPage", () => {
+  it("affiche le loader pendant la vérification de session sans appeler l'API", () => {
+    vi.mocked(useAuth).mockReturnValue({
+      user: null,
+      isLoading: true,
+      refreshUser: vi.fn(),
+      logout: vi.fn(),
+    });
+
+    render(<MesMediasPage />);
+
+    expect(screen.getByText("Chargement de vos médias...")).toBeTruthy();
+    expect(getMesLecons).not.toHaveBeenCalled();
+    expect(mockReplace).not.toHaveBeenCalled();
+  });
+
+  it("redirige vers /login si l'utilisateur n'est pas connecté", async () => {
+    vi.mocked(useAuth).mockReturnValue({
+      user: null,
+      isLoading: false,
+      refreshUser: vi.fn(),
+      logout: vi.fn(),
+    });
+
+    render(<MesMediasPage />);
+
+    await waitFor(() => {
+      expect(mockReplace).toHaveBeenCalledWith("/login");
+    });
+    expect(getMesLecons).not.toHaveBeenCalled();
+  });
+
+  it("affiche l'état vide avec le lien Nouveau Projet quand l'utilisateur n'a aucune leçon", async () => {
+    vi.mocked(useAuth).mockReturnValue({
+      user: MOCK_USER,
+      isLoading: false,
+      refreshUser: vi.fn(),
+      logout: vi.fn(),
+    });
+    vi.mocked(getMesLecons).mockResolvedValue([]);
+
+    render(<MesMediasPage />);
+
+    expect(
+      await screen.findByText("Aucun média généré pour le moment")
+    ).toBeTruthy();
+
+    const lienNouveauProjet = screen.getByRole("link", {
+      name: /nouveau projet/i,
+    });
+    expect(lienNouveauProjet.getAttribute("href")).toBe("/");
+  });
+
+  it("affiche la grille de cartes quand les leçons sont chargées", async () => {
+    vi.mocked(useAuth).mockReturnValue({
+      user: MOCK_USER,
+      isLoading: false,
+      refreshUser: vi.fn(),
+      logout: vi.fn(),
+    });
+    vi.mocked(getMesLecons).mockResolvedValue(MOCK_LECONS);
+
+    render(<MesMediasPage />);
+
+    expect(await screen.findByText("Vocab_test")).toBeTruthy();
+    expect(screen.getByText("JLPT N5 - Verbes")).toBeTruthy();
+  });
+
+  it("affiche ErrorState en cas d'échec et recharge les médias au clic sur Réessayer", async () => {
+    vi.mocked(useAuth).mockReturnValue({
+      user: MOCK_USER,
+      isLoading: false,
+      refreshUser: vi.fn(),
+      logout: vi.fn(),
+    });
+    vi.mocked(getMesLecons)
+      .mockRejectedValueOnce(new Error("Serveur indisponible"))
+      .mockResolvedValueOnce(MOCK_LECONS);
+
+    render(<MesMediasPage />);
+
+    expect(
+      await screen.findByText("Impossible de charger vos médias")
+    ).toBeTruthy();
+    expect(screen.getByText("Serveur indisponible")).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: /réessayer/i }));
+
+    expect(await screen.findByText("Vocab_test")).toBeTruthy();
+    expect(getMesLecons).toHaveBeenCalledTimes(2);
+  });
+});
