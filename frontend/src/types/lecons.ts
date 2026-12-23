@@ -1,9 +1,27 @@
 export interface LeconResume {
-    lecon_id: string
-    titre: string
-    format_export: string
-    source_import: string
-    nb_ecoutes: number
-    nb_mots: number
-    date_creation: string
+    lecon_id: string;
+    titre: string;
+    format_export: string;
+    source_import: string;
+    nb_ecoutes: number;
+    nb_mots: number;
+    date_creation: string;
+}
+
+export type TriLecons = "date_desc" | "date_asc" | "titre_asc";
+export type FiltreFormat = "mp3" | "mp4";
+
+export interface FiltresLecons {
+    search?: string;
+    format_export?: FiltreFormat;
+    sort?: TriLecons;
+}
+
+export interface MediaFiltersBarProps {
+  search: string;
+  onSearchChange: (value: string) => void;
+  sort: TriLecons;
+  onSortChange: (value: TriLecons) => void;
+  formatExport: FiltreFormat | "";
+  onFormatChange: (value: FiltreFormat | "") => void;
 }

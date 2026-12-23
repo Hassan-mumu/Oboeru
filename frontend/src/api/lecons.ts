@@ -1,11 +1,28 @@
-import { LeconResume } from "@/src/types/lecons";
+import { LeconResume, FiltresLecons } from "@/src/types/lecons";
 
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
 
-export async function getMesLecons() : Promise<LeconResume[]> {
+export async function getMesLecons(filtres?: FiltresLecons) : Promise<LeconResume[]> {
     
-    const response = await fetch(`${API_BASE_URL}/api/lecons/`, {
+    const params = new URLSearchParams();
+    const search = filtres?.search?.trim(); 
+    if (search){
+        params.set("search", search);
+    }
+
+    if (filtres?.format_export) {
+        params.set("format_export", filtres.format_export);
+    }
+
+    if (filtres?.sort) {
+        params.set("sort", filtres.sort)
+    }
+
+    const queryString = params.toString()
+    const url = queryString ? `${API_BASE_URL}/api/lecons/?${queryString}` : `${API_BASE_URL}/api/lecons/`
+
+    const response = await fetch(url, {
         method: "GET",
         credentials: "include"
     });
