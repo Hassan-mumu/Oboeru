@@ -1,23 +1,23 @@
 "use client";
 
-import { Download, Pencil, Trash2, Video, Volume2 } from "lucide-react";
+import { Download, Pencil, Trash2, Video, Volume2, Tag as TagIcon, Plus } from "lucide-react";
 import Button from "@/src/components/ui/Button";
 import Card from "@/src/components/ui/Card";
 import { LeconResume } from "@/src/types/lecons";
 
 interface MediaCardProps {
   lecon: LeconResume;
+  onManageTags?: (lecon: LeconResume) => void;
 }
 
 function formatDate(dateIso: string): string {
-    // TODO: Convertir `dateIso` en objet `Date` et le formater en français (ex: "09 avril 2026")
-    // avec `Intl.DateTimeFormat("fr-BE", { day: "2-digit", month: "long", year: "numeric" })`
+
     const date = new Date(dateIso)
     const formateur = new Intl.DateTimeFormat("fr-BE", { day: "2-digit", month: "long", year: "numeric" })
     return formateur.format(date)
 }
 
-export function MediaCard({ lecon }: MediaCardProps) {
+export function MediaCard({ lecon, onManageTags }: MediaCardProps) {
     
     const format = lecon.format_export.toLowerCase()
     const isVideo = format === "mp4" || format === "video"
@@ -25,7 +25,6 @@ export function MediaCard({ lecon }: MediaCardProps) {
     const labelMots = `${lecon.nb_mots} ${lecon.nb_mots > 1 ? "mots": "mot"}`
     const labelEcoutes = `${lecon.nb_ecoutes} ${lecon.nb_ecoutes > 1 ? "écoutes": "écoute"}`
     const dateFormatee =  formatDate(lecon.date_creation)
-
   return (
     <Card>
       <article className="flex h-full flex-col justify-between">
@@ -62,6 +61,46 @@ export function MediaCard({ lecon }: MediaCardProps) {
             <p>
               <span className="font-medium">Écoutes :</span> {labelEcoutes}
             </p>
+          </div>
+          <div className="mt-4 flex flex-wrap items-center gap-1.5">
+            {lecon.tags.map((tag) => (
+              <span
+                key={tag.tag_id}
+                className="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium text-slate-800"
+                style={{
+                  backgroundColor: `${tag.couleur}18`,
+                  borderColor: `${tag.couleur}55`,
+                }}
+              >
+                <span
+                  className="h-2 w-2 rounded-full"
+                  style={{ backgroundColor: tag.couleur }}
+                  aria-hidden="true"
+                />
+                {tag.nom}
+              </span>
+            ))}
+
+            {onManageTags && (
+              <button
+                type="button"
+                onClick={() => onManageTags(lecon)}
+                aria-label={`Gérer les tags de ${lecon.titre}`}
+                className="inline-flex items-center gap-1 rounded-full border border-dashed border-slate-400 px-2.5 py-0.5 text-xs font-medium text-slate-600 transition hover:border-[#2A5B45] hover:text-[#2A5B45]"
+              >
+                {lecon.tags.length === 0 ? (
+                  <>
+                    <TagIcon className="h-3 w-3" />
+                    Ajouter un tag
+                  </>
+                ) : (
+                  <>
+                    <Plus className="h-3 w-3" />
+                    Tags
+                  </>
+                )}
+              </button>
+            )}
           </div>
         </div>
 

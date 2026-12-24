@@ -1,3 +1,5 @@
+import {Tag} from "@/src/types/tags"
+
 export interface LeconResume {
     lecon_id: string;
     titre: string;
@@ -6,6 +8,7 @@ export interface LeconResume {
     nb_ecoutes: number;
     nb_mots: number;
     date_creation: string;
+    tags: Tag[]
 }
 
 export type TriLecons = "date_desc" | "date_asc" | "titre_asc";
@@ -15,6 +18,7 @@ export interface FiltresLecons {
     search?: string;
     format_export?: FiltreFormat;
     sort?: TriLecons;
+    tag_id?: string
 }
 
 export interface MediaFiltersBarProps {
@@ -24,4 +28,7 @@ export interface MediaFiltersBarProps {
   onSortChange: (value: TriLecons) => void;
   formatExport: FiltreFormat | "";
   onFormatChange: (value: FiltreFormat | "") => void;
+  tags: Tag[];
+  onTagChange: (value: string) => void
+  selectedTagId: string;
 }

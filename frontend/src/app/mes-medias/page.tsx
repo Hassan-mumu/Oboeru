@@ -6,19 +6,46 @@ import { useRouter } from "next/navigation";
 import { FolderOpen, Plus, Search } from "lucide-react";
 
 import { getMesLecons } from "@/src/api/lecons";
+import { getMesTags} from "@/src/api/tags";
+
 import Card from "@/src/components/ui/Card";
 import ErrorState from "@/src/components/ui/ErrorState";
 import PageLoader from "@/src/components/ui/PageLoader";
+
 import { useAuth } from "@/src/features/auth/context/AuthContext";
+
 import { MediaCard } from "@/src/features/medias/components/MediaCard";
+import { TagManagerModal } from "@/src/features/medias/components/TagManagerModal";
 import { MediaFiltersBar } from "@/src/features/medias/components/MediaFiltersBar";
+
 import { LeconResume, TriLecons, FiltreFormat,FiltresLecons } from "@/src/types/lecons";
+import {Tag} from "@/src/types/tags"
 
 export default function MesMediasPage() {
 
     const router = useRouter();
     const {user, isLoading: isAuthLoading} = useAuth();
     const timeout = 300; // en ms
+
+    // ETATS DES TAGS
+
+    const [tags, setTags] = useState<Tag[]>([]);
+    const [selectedTagId, setSelectedTagId] = useState("");
+    const [leconEnEditionTags, setLeconEnEditionTags] = useState<LeconResume | null>(null);
+
+    useEffect(()=> {
+      if (isAuthLoading || !user){
+        return;
+      }
+      async function chargerTag() {
+        try {
+          const data = await getMesTags()
+          setTags(data);
+        } catch {} // L'erreur principale est déjà affichée par chargerLecons 
+      }
+
+      chargerTag();
+    }, [isAuthLoading, user])
 
     // ETATS DE FILTRES
 
@@ -40,9 +67,10 @@ export default function MesMediasPage() {
         setSort("date_desc");
         setDebouncedSearch("");
         setFormatExport("")
+        setSelectedTagId("")
     }
 
-    const hasActiveFilters = Boolean(debouncedSearch.trim() || formatExport)
+    const hasActiveFilters = Boolean(debouncedSearch.trim() || formatExport || selectedTagId) 
 
     // ETATS DE LECONS
 
@@ -57,7 +85,8 @@ export default function MesMediasPage() {
         try{
             const params : FiltresLecons = {search: debouncedSearch || undefined,
                             format_export: formatExport || undefined,
-                            sort
+                            sort,
+                            tag_id: selectedTagId || undefined,
             };
 
             setLecons(await getMesLecons(params));
@@ -68,7 +97,7 @@ export default function MesMediasPage() {
         }finally{
             setIsLoading(false)
         }
-    }, [debouncedSearch, formatExport, sort]);
+    }, [debouncedSearch, formatExport, sort, selectedTagId]);
 
     useEffect( () => {
         
@@ -81,6 +110,54 @@ export default function MesMediasPage() {
         chargerLecons()
 
     }, [isAuthLoading, user, router, chargerLecons])
+
+    // Handler pour les Tags
+
+    function handleTagCreated(newTag:Tag) {
+      
+        // On ne peut pas utiliser push ici donc on copie
+        // l'ancienne liste pour créer une nouvelle avec le nouveau tag
+      
+        setTags((prev) => [...prev, newTag].sort((a,b) =>
+           a.nom.localeCompare(b.nom, "fr", {sensitivity : "base"})
+        ))
+    }
+
+    function handleTagDeleted(tagId: string) {
+
+      setTags((prev) => prev.filter((t) => t.tag_id !== tagId))
+      setLecons((prev) => prev.map((l) => 
+        ({...l, tags: l.tags.filter((t) => t.tag_id !== tagId)})  
+      ));
+
+      if (selectedTagId == tagId){
+        setSelectedTagId("");
+      }
+
+    }
+
+
+    function handleTagsSaved(leconId: string, tagsMisAJour: Tag[]) {
+      setLecons((prev) => {
+        // 1. On met à jour uniquement la leçon concernée
+        const maj = prev.map((lecon) => {
+          if (lecon.lecon_id === leconId) {
+            return { ...lecon, tags: tagsMisAJour };
+          }
+          return lecon;
+        });
+
+        // 2. Si un filtre par tag est actif, on retire les leçons qui ne portent plus ce tag
+        if (selectedTagId) {
+          return maj.filter((lecon) =>
+            lecon.tags.some((t) => t.tag_id === selectedTagId)
+          );
+        }
+
+        // 3. Sinon, on renvoie toute la liste mise à jour
+        return maj;
+      });
+    }
 
   // --- PARTIE VISUELLE ---
   if (isAuthLoading || !user) {
@@ -98,6 +175,9 @@ export default function MesMediasPage() {
         onSortChange={setSort}
         formatExport={formatExport}
         onFormatChange={setFormatExport}
+        tags={tags}
+        selectedTagId={selectedTagId}
+        onTagChange={setSelectedTagId}
       />
 
       {isLoading ? (
@@ -156,10 +236,23 @@ export default function MesMediasPage() {
       ) : (
         <section className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
           {lecons.map((lecon) => (
-            <MediaCard key={lecon.lecon_id} lecon={lecon} />
+            <MediaCard key={lecon.lecon_id} lecon={lecon} onManageTags={setLeconEnEditionTags} />
           ))}
         </section>
       )}
+      {leconEnEditionTags && (
+        <TagManagerModal
+          key={leconEnEditionTags.lecon_id}
+          lecon={leconEnEditionTags}
+          tagsDisponibles={tags}
+          onClose={() => setLeconEnEditionTags(null)}
+          onTagsSaved={handleTagsSaved}
+          onTagCreated={handleTagCreated}
+          onTagDeleted={handleTagDeleted}
+        />
+      )}
+
     </main>
+
   );
 }
