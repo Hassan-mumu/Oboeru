@@ -1,5 +1,5 @@
-import { cleanup, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { cleanup, render, screen, fireEvent } from "@testing-library/react";
+import { afterEach, describe, expect, it,vi } from "vitest";
 import { MediaCard } from "@/src/features/medias/components/MediaCard";
 import { LeconResume } from "@/src/types/lecons";
 
@@ -11,6 +11,7 @@ const BASE_LECON: LeconResume = {
   nb_ecoutes: 0,
   nb_mots: 14,
   date_creation: "2026-12-21T12:00:00Z",
+  tags: []
 };
 
 afterEach(() => {
@@ -50,5 +51,23 @@ describe("MediaCard", () => {
     expect(screen.getByLabelText("Leçon vidéo")).toBeTruthy();
     expect(screen.getByText(/1 mot \(excel\)/i)).toBeTruthy();
     expect(screen.getByText(/5 écoutes/i)).toBeTruthy();
+  });
+
+  it("affiche les pastilles de tags et déclenche onManageTags au clic", () => {
+    const onManageTags = vi.fn();
+    const leconAvecTags = {
+      ...BASE_LECON,
+      tags: [{ tag_id: "t-1", nom: "JLPT N5", couleur: "#2a5b45" }],
+    };
+
+    render(<MediaCard lecon={leconAvecTags} onManageTags={onManageTags} />);
+
+    expect(screen.getByText("JLPT N5")).toBeTruthy();
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: `Gérer les tags de ${leconAvecTags.titre}`,
+      })
+    );
+    expect(onManageTags).toHaveBeenCalledWith(leconAvecTags);
   });
 });

@@ -13,6 +13,7 @@ const MOCK_LECONS: LeconResume[] = [
     nb_ecoutes: 0,
     nb_mots: 14,
     date_creation: "2026-12-21T12:00:00Z",
+    tags: []
   },
   {
     lecon_id: "123e4567-e89b-12d3-a456-426614174002",
@@ -22,6 +23,7 @@ const MOCK_LECONS: LeconResume[] = [
     nb_ecoutes: 3,
     nb_mots: 25,
     date_creation: "2026-12-20T12:00:00Z",
+    tags: []
   },
 ];
 
@@ -140,6 +142,19 @@ describe("api/lecons — getMesLecons", () => {
 
     expect(fetchMock).toHaveBeenCalledWith(
       `${API_BASE_URL}/api/lecons/?format_export=mp4`,
+      {
+        method: "GET",
+        credentials: "include",
+      }
+    );
+  });
+  it("ajoute tag_id dans la query string quand il est renseigné", async () => {
+    const fetchMock = mockFetchJson(MOCK_LECONS, { ok: true, status: 200 });
+
+    await getMesLecons({ tag_id: "tag-123" });
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      `${API_BASE_URL}/api/lecons/?tag_id=tag-123`,
       {
         method: "GET",
         credentials: "include",

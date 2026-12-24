@@ -16,6 +16,9 @@ describe("MediaFiltersBar", () => {
         onSortChange={vi.fn()}
         formatExport=""
         onFormatChange={vi.fn()}
+        tags={[]}
+        selectedTagId=""
+        onTagChange={vi.fn()}
       />
     );
 
@@ -40,6 +43,9 @@ describe("MediaFiltersBar", () => {
         onSortChange={onSortChange}
         formatExport=""
         onFormatChange={onFormatChange}
+        tags={[]}
+        selectedTagId=""
+        onTagChange={vi.fn()}
       />
     );
 
@@ -70,6 +76,9 @@ describe("MediaFiltersBar", () => {
         onSortChange={vi.fn()}
         formatExport=""
         onFormatChange={vi.fn()}
+        tags={[]}
+        selectedTagId=""
+        onTagChange={vi.fn()}
       />
     );
 
@@ -77,5 +86,28 @@ describe("MediaFiltersBar", () => {
       screen.getByRole("button", { name: "Effacer la recherche" })
     );
     expect(onSearchChange).toHaveBeenCalledWith("");
+  });
+
+  it("affiche les tags disponibles et remonte le changement de filtre par tag", () => {
+    const onTagChange = vi.fn();
+
+    render(
+      <MediaFiltersBar
+        search=""
+        onSearchChange={vi.fn()}
+        sort="date_desc"
+        onSortChange={vi.fn()}
+        formatExport=""
+        onFormatChange={vi.fn()}
+        tags={[{ tag_id: "t-1", nom: "JLPT N5", couleur: "#2a5b45" }]}
+        selectedTagId=""
+        onTagChange={onTagChange}
+      />
+    );
+
+    fireEvent.change(screen.getByLabelText("Filtrer par tag"), {
+      target: { value: "t-1" },
+    });
+    expect(onTagChange).toHaveBeenCalledWith("t-1");
   });
 });
