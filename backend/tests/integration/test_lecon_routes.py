@@ -117,6 +117,7 @@ def test_lister_lecons_compte_mots_et_lecon_vide(
         "nb_ecoutes",
         "nb_mots",
         "date_creation",
+        "tags",
     }
     assert set(par_titre["lecon_1"].keys()) == cles_attendues
 

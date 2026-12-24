@@ -102,6 +102,8 @@ def assigner_tags_lecon(
     
     return sorted(lecon.tags, key=lambda t: t.nom.lower())
 
+
+
 @router.put("/{lecon_id}/mots/{mot_id}/tags", response_model=list[TagResponse])
 def assigner_tags_mot(
     lecon_id: uuid.UUID,
