@@ -1,7 +1,8 @@
 import uuid
 from datetime import datetime
-
 from pydantic import BaseModel
+
+from schemas.tags import TagResponse
 
 class LeconResume(BaseModel) :
     lecon_id: uuid.UUID
@@ -11,3 +12,4 @@ class LeconResume(BaseModel) :
     nb_ecoutes: int
     nb_mots: int
     date_creation: datetime
+    tags: list[TagResponse]

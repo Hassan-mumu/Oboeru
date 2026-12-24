@@ -19,6 +19,10 @@ export async function getMesLecons(filtres?: FiltresLecons) : Promise<LeconResum
         params.set("sort", filtres.sort)
     }
 
+    if (filtres?.tag_id){
+        params.set("tag_id", filtres.tag_id)
+    }
+
     const queryString = params.toString()
     const url = queryString ? `${API_BASE_URL}/api/lecons/?${queryString}` : `${API_BASE_URL}/api/lecons/`
 

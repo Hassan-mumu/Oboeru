@@ -11,6 +11,9 @@ export function MediaFiltersBar({
   onSortChange,
   formatExport,
   onFormatChange,
+  tags,
+  selectedTagId,
+  onTagChange
 }: MediaFiltersBarProps) {
   return (
     <div className="mb-8 flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
@@ -63,6 +66,22 @@ export function MediaFiltersBar({
             <option value="">Format : Tous</option>
             <option value="mp3">Format : MP3 (Audio)</option>
             <option value="mp4">Format : MP4 (Vidéo)</option>
+          </select>
+          <ChevronDown className="pointer-events-none absolute top-1/2 right-3 h-4 w-4 -translate-y-1/2 text-slate-500" />
+        </div>
+        <div className="relative">
+          <select
+            value={selectedTagId}
+            onChange={(e) => onTagChange(e.target.value)}
+            aria-label="Filtrer par tag"
+            className="appearance-none rounded-lg border border-slate-400 bg-white py-2.5 pr-9 pl-4 text-sm text-slate-800 focus:border-[#2A5B45] focus:ring-2 focus:ring-[#2A5B45]/20 focus:outline-none"
+          >
+            <option value="">Tag : Tous</option>
+            {tags.map((tag) => (
+              <option key={tag.tag_id} value={tag.tag_id}>
+                Tag : {tag.nom}
+              </option>
+            ))}
           </select>
           <ChevronDown className="pointer-events-none absolute top-1/2 right-3 h-4 w-4 -translate-y-1/2 text-slate-500" />
         </div>

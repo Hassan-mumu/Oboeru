@@ -1,7 +1,8 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import MesMediasPage from "@/src/app/mes-medias/page";
 import { getMesLecons } from "@/src/api/lecons";
+import { getMesTags } from "@/src/api/tags";
 import { useAuth } from "@/src/features/auth/context/AuthContext";
 import {UserResponse} from '@/src/types/auth'
 import { LeconResume } from "@/src/types/lecons";
@@ -20,6 +21,13 @@ vi.mock("@/src/features/auth/context/AuthContext", () => ({
 
 vi.mock("@/src/api/lecons", () => ({
   getMesLecons: vi.fn(),
+}));
+
+vi.mock("@/src/api/tags", () => ({
+  getMesTags: vi.fn(),
+  creerTag: vi.fn(),
+  supprimerTag: vi.fn(),
+  assignerTagsLecon: vi.fn(),
 }));
 
 const MOCK_USER : UserResponse = {
@@ -48,6 +56,7 @@ const MOCK_LECONS: LeconResume[] = [
     nb_ecoutes: 0,
     nb_mots: 14,
     date_creation: "2026-12-21T12:00:00Z",
+    tags: []
   },
   {
     lecon_id: "123e4567-e89b-12d3-a456-426614174002",
@@ -57,12 +66,17 @@ const MOCK_LECONS: LeconResume[] = [
     nb_ecoutes: 2,
     nb_mots: 20,
     date_creation: "2026-12-20T12:00:00Z",
+    tags: []
   },
 ];
 
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();
+});
+
+ beforeEach(() => {
+  vi.mocked(getMesTags).mockResolvedValue([]);
 });
 
 describe("MesMediasPage", () => {
@@ -178,6 +192,7 @@ describe("MesMediasPage", () => {
         search: undefined,
         format_export: undefined,
         sort: "titre_asc",
+        tag_id: undefined
       });
     });
 
@@ -190,6 +205,7 @@ describe("MesMediasPage", () => {
         search: undefined,
         format_export: "mp4",
         sort: "titre_asc",
+        tag_id: undefined
       });
     });
   });
@@ -219,6 +235,7 @@ describe("MesMediasPage", () => {
         search: "japon",
         format_export: undefined,
         sort: "date_desc",
+        tag_id: undefined
       });
     });
   });
@@ -262,7 +279,38 @@ describe("MesMediasPage", () => {
       search: undefined,
       format_export: undefined,
       sort: "date_desc",
+      tag_id: undefined
     });
   });
 
+  it("charge les tags de l'utilisateur et filtre les leçons par tag_id", async () => {
+    vi.mocked(useAuth).mockReturnValue({
+      user: MOCK_USER,
+      isLoading: false,
+      refreshUser: vi.fn(),
+      logout: vi.fn(),
+    });
+    vi.mocked(getMesTags).mockResolvedValue([
+      { tag_id: "t-1", nom: "JLPT N5", couleur: "#2a5b45" },
+    ]);
+    vi.mocked(getMesLecons).mockResolvedValue(MOCK_LECONS);
+
+    render(<MesMediasPage />);
+    expect(await screen.findByText("Vocab_test")).toBeTruthy();
+    expect(await screen.findByText("Tag : JLPT N5")).toBeTruthy();
+
+    fireEvent.change(screen.getByLabelText("Filtrer par tag"), {
+      target: { value: "t-1" },
+    });
+
+    await waitFor(() => {
+      expect(getMesLecons).toHaveBeenLastCalledWith({
+        search: undefined,
+        format_export: undefined,
+        sort: "date_desc",
+        tag_id: "t-1",
+      });
+    });
+  });
+  
 });
