@@ -1,9 +1,10 @@
 from datetime import datetime, timezone
+from pathlib import Path
 import uuid
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
-from models import Lecon, Mot
+from models import Lecon, Mot, Tag
 
 
 def _creer_lecon_en_base(
@@ -363,3 +364,244 @@ def test_lister_lecons_parametres_invalides_retourne_422(client: TestClient) -> 
     assert (
         client.get("/api/lecons/", params={"search": "a" * 101}).status_code == 422
     )
+
+
+def test_detail_lecon_non_authentifie_retourne_401(client: TestClient) -> None:
+    """Vérifie qu'un appel à `GET /api/lecons/{lecon_id}` sans session retourne 401."""
+    res = client.get(f"/api/lecons/{uuid.uuid4()}")
+    assert res.status_code == 401
+
+
+def test_detail_lecon_introuvable_ou_autre_utilisateur_retourne_404(
+    client: TestClient,
+    db_session: Session,
+) -> None:
+    """Vérifie qu'une leçon inexistante ou appartenant à un autre utilisateur retourne 404."""
+    user_b_id = _inscrire_et_connecter(client, email="bob-detail@oboeru.be")
+    lecon_bob = _creer_lecon_en_base(
+        db_session,
+        user_id=user_b_id,
+        titre="Leçon privée Bob",
+        nb_mots=2,
+    )
+
+    client.cookies.clear()
+    _inscrire_et_connecter(client, email="alice-detail@oboeru.be")
+
+    # ID totalement inconnu
+    res_inconnu = client.get(f"/api/lecons/{uuid.uuid4()}")
+    assert res_inconnu.status_code == 404
+    assert res_inconnu.json()["detail"] == "Leçon introuvable."
+
+    # Leçon d'un autre utilisateur (isolation stricte)
+    res_autre = client.get(f"/api/lecons/{lecon_bob.lecon_id}")
+    assert res_autre.status_code == 404
+    assert res_autre.json()["detail"] == "Leçon introuvable."
+
+
+def test_detail_lecon_retourne_mots_tries_tags_et_parametres(
+    client: TestClient,
+    db_session: Session,
+) -> None:
+    """Vérifie que `GET /api/lecons/{lecon_id}` renvoie les mots triés par `position`,
+    les tags triés par nom, les paramètres JSON et les booléens audio sans exposer
+    les chemins disque internes.
+    """
+    user_id = _inscrire_et_connecter(client)
+
+    tag_z = Tag(user_id=user_id, nom="Zebra", couleur="#1d4ed8")
+    tag_a = Tag(user_id=user_id, nom="alpha", couleur="#2a5b45")
+    lecon = Lecon(
+        user_id=user_id,
+        titre="Japonais JLPT N5",
+        date_creation=datetime.now(timezone.utc),
+        format_export="mp3",
+        source_import="excel",
+        parametres_audio={"voix": "nova", "silence": 4.0},
+        parametres_sortie={"utiliser_traduction": True},
+        chemin_fichier_statique="/stockage/export.mp3",
+        nb_ecoutes=3,
+        tags=[tag_z, tag_a],
+    )
+    db_session.add(lecon)
+    db_session.flush()
+
+    # Mots volontairement insérés dans le désordre de position
+    db_session.add_all(
+        [
+            Mot(
+                lecon_id=lecon.lecon_id,
+                mot_source="Troisième",
+                mot_traduction="Third",
+                position=2,
+                chemin_audio_source="/audio/3_src.mp3",
+                chemin_audio_traduction=None,
+            ),
+            Mot(
+                lecon_id=lecon.lecon_id,
+                mot_source="Premier",
+                mot_traduction="First",
+                position=0,
+                chemin_audio_source="/audio/1_src.mp3",
+                chemin_audio_traduction="/audio/1_trad.mp3",
+            ),
+            Mot(
+                lecon_id=lecon.lecon_id,
+                mot_source="Deuxième",
+                mot_traduction=None,
+                position=1,
+                chemin_audio_source=None,
+                chemin_audio_traduction=None,
+            ),
+        ]
+    )
+    db_session.commit()
+
+    res = client.get(f"/api/lecons/{lecon.lecon_id}")
+    assert res.status_code == 200
+    data = res.json()
+
+    assert data["lecon_id"] == str(lecon.lecon_id)
+    assert data["titre"] == "Japonais JLPT N5"
+    assert data["nb_mots"] == 3
+    assert data["a_fichier_statique"] is True
+    assert data["parametres_audio"] == {"voix": "nova", "silence": 4.0}
+    assert data["parametres_sortie"] == {"utiliser_traduction": True}
+
+    # Tags triés alphabétiquement (insensible à la casse)
+    assert [t["nom"] for t in data["tags"]] == ["alpha", "Zebra"]
+
+    # Mots triés par position croissante
+    mots = data["mots"]
+    assert [m["mot_source"] for m in mots] == ["Premier", "Deuxième", "Troisième"]
+    assert [m["position"] for m in mots] == [0, 1, 2]
+
+    # Booléens audio exacts et absence de fuite des chemins disque
+    assert mots[0]["a_audio_source"] is True
+    assert mots[0]["a_audio_traduction"] is True
+    assert mots[1]["a_audio_source"] is False
+    assert mots[1]["a_audio_traduction"] is False
+    assert mots[2]["a_audio_source"] is True
+    assert mots[2]["a_audio_traduction"] is False
+    assert "chemin_audio_source" not in mots[0]
+    assert "chemin_fichier_statique" not in data
+
+
+def test_audio_mot_non_authentifie_retourne_401(client: TestClient) -> None:
+    """Vérifie qu'un appel à la route audio sans session retourne 401."""
+    res = client.get(f"/api/lecons/{uuid.uuid4()}/mots/{uuid.uuid4()}/audio/source")
+    assert res.status_code == 401
+
+
+def test_audio_mot_retourne_fichier_mp3_source_et_traduction(
+    client: TestClient,
+    db_session: Session,
+    tmp_path: Path,
+) -> None:
+    """Vérifie le téléchargement/streaming des pistes `source` et `traduction`
+    lorsque les fichiers existent sur le disque.
+    """
+    user_id = _inscrire_et_connecter(client)
+    lecon = _creer_lecon_en_base(db_session, user_id=user_id, titre="Leçon Audio")
+
+    fichier_source = tmp_path / "source.mp3"
+    fichier_trad = tmp_path / "traduction.mp3"
+    fichier_source.write_bytes(b"ID3-audio-source-test")
+    fichier_trad.write_bytes(b"ID3-audio-traduction-test")
+
+    mot = Mot(
+        lecon_id=lecon.lecon_id,
+        mot_source="ありがとう",
+        mot_traduction="Merci",
+        position=0,
+        chemin_audio_source=str(fichier_source),
+        chemin_audio_traduction=str(fichier_trad),
+    )
+    db_session.add(mot)
+    db_session.commit()
+
+    res_src = client.get(
+        f"/api/lecons/{lecon.lecon_id}/mots/{mot.mot_id}/audio/source"
+    )
+    assert res_src.status_code == 200
+    assert res_src.headers["content-type"].startswith("audio/mpeg")
+    assert res_src.content == b"ID3-audio-source-test"
+
+    res_trad = client.get(
+        f"/api/lecons/{lecon.lecon_id}/mots/{mot.mot_id}/audio/traduction"
+    )
+    assert res_trad.status_code == 200
+    assert res_trad.headers["content-type"].startswith("audio/mpeg")
+    assert res_trad.content == b"ID3-audio-traduction-test"
+
+
+def test_audio_mot_isolation_fichier_absent_et_type_invalide(
+    client: TestClient,
+    db_session: Session,
+    tmp_path: Path,
+) -> None:
+    """Vérifie l'isolation entre utilisateurs (404), la cohérence lecon/mot (404),
+    l'absence de fichier sur disque (404) et le rejet d'un type audio invalide (422).
+    """
+    # Leçon et mot de Bob avec un vrai fichier audio
+    user_b_id = _inscrire_et_connecter(client, email="bob-audio@oboeru.be")
+    lecon_bob = _creer_lecon_en_base(db_session, user_id=user_b_id, titre="Audio Bob")
+    fichier_bob = tmp_path / "bob.mp3"
+    fichier_bob.write_bytes(b"ID3-bob")
+    mot_bob = Mot(
+        lecon_id=lecon_bob.lecon_id,
+        mot_source="Secret",
+        position=0,
+        chemin_audio_source=str(fichier_bob),
+    )
+    db_session.add(mot_bob)
+    db_session.commit()
+
+    # Connexion en tant qu'Alice
+    client.cookies.clear()
+    user_a_id = _inscrire_et_connecter(client, email="alice-audio@oboeru.be")
+    lecon_alice_1 = _creer_lecon_en_base(db_session, user_id=user_a_id, titre="Alice 1")
+    lecon_alice_2 = _creer_lecon_en_base(db_session, user_id=user_a_id, titre="Alice 2")
+
+    mot_alice = Mot(
+        lecon_id=lecon_alice_1.lecon_id,
+        mot_source="Bonjour",
+        position=0,
+        chemin_audio_source=str(tmp_path / "introuvable.mp3"),  # absent du disque
+        chemin_audio_traduction=None,  # non généré
+    )
+    db_session.add(mot_alice)
+    db_session.commit()
+
+    # 1. Isolation : Alice ne peut pas lire l'audio de Bob
+    res_bob = client.get(
+        f"/api/lecons/{lecon_bob.lecon_id}/mots/{mot_bob.mot_id}/audio/source"
+    )
+    assert res_bob.status_code == 404
+    assert res_bob.json()["detail"] == "Mot introuvable."
+
+    # 2. Mot qui n'appartient pas à cette leçon
+    res_mauvaise_lecon = client.get(
+        f"/api/lecons/{lecon_alice_2.lecon_id}/mots/{mot_alice.mot_id}/audio/source"
+    )
+    assert res_mauvaise_lecon.status_code == 404
+
+    # 3. Chemin enregistré en base mais fichier supprimé du disque
+    res_disque = client.get(
+        f"/api/lecons/{lecon_alice_1.lecon_id}/mots/{mot_alice.mot_id}/audio/source"
+    )
+    assert res_disque.status_code == 404
+    assert res_disque.json()["detail"] == "Fichier audio introuvable."
+
+    # 4. Chemin audio à None en base
+    res_none = client.get(
+        f"/api/lecons/{lecon_alice_1.lecon_id}/mots/{mot_alice.mot_id}/audio/traduction"
+    )
+    assert res_none.status_code == 404
+    assert res_none.json()["detail"] == "Fichier audio introuvable."
+
+    # 5. Type audio invalide rejeté par FastAPI
+    res_type = client.get(
+        f"/api/lecons/{lecon_alice_1.lecon_id}/mots/{mot_alice.mot_id}/audio/inconnu"
+    )
+    assert res_type.status_code == 422
