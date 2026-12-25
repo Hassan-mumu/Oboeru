@@ -1,4 +1,4 @@
-import { LeconResume, FiltresLecons } from "@/src/types/lecons";
+import { LeconResume, FiltresLecons, LeconDetail } from "@/src/types/lecons";
 
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
@@ -44,4 +44,32 @@ export async function getMesLecons(filtres?: FiltresLecons) : Promise<LeconResum
     }
 
     return data
+}
+
+export async function getLeconDetail(leconId: string) : Promise<LeconDetail>{
+    const response = await fetch(`${API_BASE_URL}/api/lecons/${leconId}`,{
+        method: "GET",
+        credentials: "include"
+    })
+
+    const data = await response.json().catch( () => null);
+
+    if (response.status === 401){
+        throw new Error("Session expirée, veuillez vous reconnecter.");
+
+    }
+    if (!response.ok){
+        let message = "Impossible de charger cette leçon.";
+        if (typeof data?.detail === "string"){message = data.detail;}
+        throw new Error(message);
+    }
+
+    return data
+
+}
+
+export function getMotAudioUrl(leconId: string, motId: string, typeAudio: "source" | "traduction") : string {
+
+    const url = `${API_BASE_URL}/api/lecons/${leconId}/mots/${motId}/audio/${typeAudio}`;
+    return url;
 }
