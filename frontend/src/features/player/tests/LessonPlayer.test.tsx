@@ -197,4 +197,29 @@ describe("LessonPlayer", () => {
     expect(screen.getByText("おはよう")).toBeInTheDocument();
     expect(screen.getByText("Mot 1/2")).toBeInTheDocument();
   });
+
+  it("ouvre les paramètres du lecteur et ajuste le temps de silence en direct", () => {
+    render(<LessonPlayer lecon={leconMock} onQuit={vi.fn()} />);
+
+    fireEvent.click(
+      screen.getByRole("button", { name: /paramètres du lecteur/i })
+    );
+
+    expect(
+      screen.getByRole("dialog", { name: /paramètres du lecteur/i })
+    ).toBeInTheDocument();
+    expect(screen.getByText("2 sec")).toBeInTheDocument();
+
+    const silenceSlider = screen.getByLabelText("Temps de silence en secondes");
+    fireEvent.change(silenceSlider, { target: { value: "4.5" } });
+    expect(screen.getByText("4.5 sec")).toBeInTheDocument();
+
+    fireEvent.click(
+      screen.getByRole("button", { name: /fermer les paramètres/i })
+    );
+    expect(
+      screen.queryByRole("dialog", { name: /paramètres du lecteur/i })
+    ).not.toBeInTheDocument();
+  });
+
 });

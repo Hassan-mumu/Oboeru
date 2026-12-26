@@ -3,8 +3,6 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import ParametresAudio from "@/src/features/configuration/components/ParametresAudio";
 
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
-
 // Doublures légères pour isoler la logique de ParametresAudio
 vi.mock("@/src/components/ui/SegmentedBar", () => ({
   default: ({
@@ -69,13 +67,18 @@ vi.mock("@/src/components/ui/SpeedSelector", () => ({
 
 class MockAudio {
   static instances: MockAudio[] = [];
+  static nextPlayPromise: Promise<void> | null = null;
 
   src: string;
   volume = 1;
   playbackRate = 1;
-  play = vi.fn().mockResolvedValue(undefined);
+  play = vi.fn(() => MockAudio.nextPlayPromise ?? Promise.resolve());
   pause = vi.fn();
-  onloadeddata: (() => void) | null = null;
+  removeAttribute = vi.fn((attr: string) => {
+    if (attr === "src") {
+      this.src = "";
+    }
+  });
   onended: (() => void) | null = null;
   onerror: (() => void) | null = null;
 
@@ -85,7 +88,9 @@ class MockAudio {
   }
 }
 
-function creerProps(overrides: Partial<React.ComponentProps<typeof ParametresAudio>> = {}) {
+function creerProps(
+  overrides: Partial<React.ComponentProps<typeof ParametresAudio>> = {}
+) {
   return {
     voix: "nova",
     setVoix: vi.fn(),
@@ -101,10 +106,12 @@ function creerProps(overrides: Partial<React.ComponentProps<typeof ParametresAud
 
 beforeEach(() => {
   MockAudio.instances = [];
+  MockAudio.nextPlayPromise = null;
   vi.stubGlobal("Audio", MockAudio);
 });
 
 afterEach(() => {
+  vi.useRealTimers();
   vi.unstubAllGlobals();
   vi.clearAllMocks();
 });
@@ -116,9 +123,15 @@ describe("ParametresAudio", () => {
     expect(screen.getByLabelText("Type de voix")).toHaveValue("nova");
     expect(screen.getByTestId("display-Volume")).toHaveTextContent("80%");
     expect(screen.getByLabelText("Vitesse de lecture")).toHaveValue("1.25");
-    expect(screen.getByTestId("display-Silence entre les phrases")).toHaveTextContent("2.5 sec");
-    expect(screen.getByRole("button", { name: "Écouter l'aperçu" })).toBeEnabled();
-    expect(screen.queryByText(/Impossible de charger/i)).not.toBeInTheDocument();
+    expect(
+      screen.getByTestId("display-Silence entre les phrases")
+    ).toHaveTextContent("2.5 sec");
+    expect(
+      screen.getByRole("button", { name: "Écouter l'aperçu" })
+    ).toBeEnabled();
+    expect(
+      screen.queryByText(/Impossible de charger/i)
+    ).not.toBeInTheDocument();
   });
 
   it("propage les changements de voix, volume, vitesse et silence aux setters", async () => {
@@ -127,8 +140,13 @@ describe("ParametresAudio", () => {
     render(<ParametresAudio {...props} />);
 
     await user.selectOptions(screen.getByLabelText("Type de voix"), "onyx");
-    fireEvent.change(screen.getByLabelText("Volume"), { target: { value: "60" } });
-    await user.selectOptions(screen.getByLabelText("Vitesse de lecture"), "1.5");
+    fireEvent.change(screen.getByLabelText("Volume"), {
+      target: { value: "60" },
+    });
+    await user.selectOptions(
+      screen.getByLabelText("Vitesse de lecture"),
+      "1.5"
+    );
     fireEvent.change(screen.getByLabelText("Silence entre les phrases"), {
       target: { value: "4" },
     });
@@ -139,102 +157,138 @@ describe("ParametresAudio", () => {
     expect(props.setSilence).toHaveBeenCalledWith(4);
   });
 
-  it("lance le chargement de l'aperçu sur /test-tts/ avec la voix, le volume et la vitesse configurés", async () => {
-    const user = userEvent.setup();
-    render(<ParametresAudio {...creerProps({ voix: "alloy", volume: 75, vitesse: 1.5 })} />);
+  it("affiche l'état de chargement tant que play() n'est pas résolu puis passe à 'Arrêter l'aperçu'", async () => {
+    let resolvePlay!: () => void;
+    MockAudio.nextPlayPromise = new Promise<void>((resolve) => {
+      resolvePlay = resolve;
+    });
 
-    await user.click(screen.getByRole("button", { name: "Écouter l'aperçu" }));
+    render(
+      <ParametresAudio
+        {...creerProps({ voix: "alloy", volume: 75, vitesse: 1.5 })}
+      />
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Écouter l'aperçu" }));
 
     expect(MockAudio.instances).toHaveLength(1);
     const audio = MockAudio.instances[0];
-    expect(audio.src).toBe(`${API_BASE_URL}/test-tts/?voix=alloy`);
+    expect(audio.src).toContain("/test-tts/");
+    expect(audio.src).toContain("voix=alloy");
+    expect(audio.src).toContain("partie=source");
     expect(audio.volume).toBe(0.75);
     expect(audio.playbackRate).toBe(1.5);
-    expect(audio.play).not.toHaveBeenCalled();
+    expect(audio.play).toHaveBeenCalledTimes(1);
 
-    // Bouton en état de chargement tant que onloadeddata n'est pas arrivé
-    expect(screen.getByText("Génération de l'audio...")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Écouter l'aperçu" })).toBeDisabled();
+    expect(screen.getByText("Chargement de l'aperçu...")).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Arrêter l'aperçu" })
+    ).toBeDisabled();
+
+    await act(async () => {
+      resolvePlay();
+    });
+
+    expect(
+      screen.getByRole("button", { name: "Arrêter l'aperçu" })
+    ).toBeEnabled();
+    expect(screen.getByText("Arrêter l'aperçu")).toBeInTheDocument();
   });
 
   it("borne le volume entre 0 et 1 même si une valeur hors limites est reçue", async () => {
-    const user = userEvent.setup();
-    const { rerender } = render(<ParametresAudio {...creerProps({ volume: 150 })} />);
+    const { rerender } = render(
+      <ParametresAudio {...creerProps({ volume: 150 })} />
+    );
 
-    await user.click(screen.getByRole("button", { name: "Écouter l'aperçu" }));
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Écouter l'aperçu" }));
+    });
     expect(MockAudio.instances[0].volume).toBe(1);
 
     rerender(<ParametresAudio {...creerProps({ volume: -20 })} />);
     expect(MockAudio.instances[0].volume).toBe(0);
   });
 
-  it("ignore un second clic pendant que l'audio est déjà en cours de chargement", async () => {
-    const user = userEvent.setup();
-    render(<ParametresAudio {...creerProps()} />);
+  it("enchaîne piste source -> silence dynamique -> piste traduction puis revient à l'état initial", async () => {
+    vi.useFakeTimers();
+    render(
+      <ParametresAudio
+        {...creerProps({ voix: "nova", volume: 80, vitesse: 1.25, silence: 2.5 })}
+      />
+    );
 
-    const btn = screen.getByRole("button", { name: "Écouter l'aperçu" });
-    await user.click(btn);
-    fireEvent.click(btn);
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Écouter l'aperçu" }));
+    });
 
     expect(MockAudio.instances).toHaveLength(1);
-  });
+    expect(MockAudio.instances[0].src).toContain("partie=source");
+    expect(screen.getByText("1/2 — Mot source...")).toBeInTheDocument();
 
-  it("démarre la lecture à onloadeddata et bascule le bouton vers 'Mettre en pause'", async () => {
-    const user = userEvent.setup();
-    render(<ParametresAudio {...creerProps()} />);
-
-    await user.click(screen.getByRole("button", { name: "Écouter l'aperçu" }));
-    const audio = MockAudio.instances[0];
-
+    // Fin piste 1 -> phase de silence
     act(() => {
-      audio.onloadeddata?.();
+      MockAudio.instances[0].onended?.();
     });
-
-    expect(audio.play).toHaveBeenCalledTimes(1);
-    expect(screen.getByRole("button", { name: "Mettre l'aperçu en pause" })).toBeEnabled();
-    expect(screen.getByText("Mettre en pause")).toBeInTheDocument();
-  });
-
-  it("met l'aperçu en pause au clic pendant la lecture sans recréer d'objet Audio", async () => {
-    const user = userEvent.setup();
-    render(<ParametresAudio {...creerProps()} />);
-
-    await user.click(screen.getByRole("button", { name: "Écouter l'aperçu" }));
-    const audio = MockAudio.instances[0];
-    act(() => {
-      audio.onloadeddata?.();
-    });
-
-    await user.click(screen.getByRole("button", { name: "Mettre l'aperçu en pause" }));
-
-    expect(audio.pause).toHaveBeenCalledTimes(1);
+    expect(screen.getByText("Silence (2.5 sec)...")).toBeInTheDocument();
     expect(MockAudio.instances).toHaveLength(1);
-    expect(screen.getByRole("button", { name: "Écouter l'aperçu" })).toBeEnabled();
-  });
 
-  it("revient à l'état 'Écouter un aperçu' automatiquement lorsque la lecture se termine (onended)", async () => {
-    const user = userEvent.setup();
-    render(<ParametresAudio {...creerProps()} />);
-
-    await user.click(screen.getByRole("button", { name: "Écouter l'aperçu" }));
-    const audio = MockAudio.instances[0];
-
-    act(() => {
-      audio.onloadeddata?.();
+    // Fin du silence (2500 ms) -> piste 2 (traduction)
+    await act(async () => {
+      vi.advanceTimersByTime(2500);
     });
-    expect(screen.getByText("Mettre en pause")).toBeInTheDocument();
+    expect(MockAudio.instances).toHaveLength(2);
+    expect(MockAudio.instances[1].src).toContain("voix=nova");
+    expect(MockAudio.instances[1].src).toContain("partie=traduction");
+    expect(screen.getByText("2/2 — Traduction...")).toBeInTheDocument();
 
+    // Fin piste 2 -> retour à l'état initial
     act(() => {
-      audio.onended?.();
+      MockAudio.instances[1].onended?.();
     });
     expect(screen.getByText("Écouter un aperçu")).toBeInTheDocument();
+    expect(screen.queryByText(/Traduction/i)).not.toBeInTheDocument();
+  });
+
+  it("enchaîne immédiatement la traduction sans timer quand silence vaut 0", async () => {
+    vi.useFakeTimers();
+    render(<ParametresAudio {...creerProps({ silence: 0 })} />);
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Écouter l'aperçu" }));
+    });
+
+    await act(async () => {
+      MockAudio.instances[0].onended?.();
+    });
+
+    expect(MockAudio.instances).toHaveLength(2);
+    expect(MockAudio.instances[1].src).toContain("partie=traduction");
+  });
+
+  it("arrête l'aperçu au clic pendant la lecture sans recréer d'objet Audio", async () => {
+    render(<ParametresAudio {...creerProps()} />);
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Écouter l'aperçu" }));
+    });
+    const audio = MockAudio.instances[0];
+
+    fireEvent.click(screen.getByRole("button", { name: "Arrêter l'aperçu" }));
+
+    expect(audio.pause).toHaveBeenCalledTimes(1);
+    expect(audio.removeAttribute).toHaveBeenCalledWith("src");
+    expect(MockAudio.instances).toHaveLength(1);
+    expect(
+      screen.getByRole("button", { name: "Écouter l'aperçu" })
+    ).toBeEnabled();
   });
 
   it("affiche une erreur si le chargement audio échoue (onerror) et l'efface à la tentative suivante", async () => {
-    const user = userEvent.setup();
     render(<ParametresAudio {...creerProps()} />);
 
-    await user.click(screen.getByRole("button", { name: "Écouter l'aperçu" }));
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Écouter l'aperçu" }));
+    });
     act(() => {
       MockAudio.instances[0].onerror?.();
     });
@@ -244,63 +298,87 @@ describe("ParametresAudio", () => {
         "Impossible de charger l'aperçu audio. Vérifiez que le backend est lancé."
       )
     ).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Écouter l'aperçu" })).toBeEnabled();
+    expect(
+      screen.getByRole("button", { name: "Écouter l'aperçu" })
+    ).toBeEnabled();
 
-    // Nouvelle tentative : l'ancien audio est mis en pause et l'erreur est effacée
-    await user.click(screen.getByRole("button", { name: "Écouter l'aperçu" }));
+    // Nouvelle tentative : l'erreur disparaît et un nouvel audio est lancé
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Écouter l'aperçu" }));
+    });
     expect(MockAudio.instances[0].pause).toHaveBeenCalledTimes(1);
     expect(MockAudio.instances).toHaveLength(2);
-    expect(screen.queryByText(/Impossible de charger/i)).not.toBeInTheDocument();
+    expect(
+      screen.queryByText(/Impossible de charger/i)
+    ).not.toBeInTheDocument();
   });
 
   it("met à jour le volume et la vitesse en direct sur l'audio en cours de lecture", async () => {
-    const user = userEvent.setup();
     const props = creerProps({ volume: 80, vitesse: 1.0 });
     const { rerender } = render(<ParametresAudio {...props} />);
 
-    await user.click(screen.getByRole("button", { name: "Écouter l'aperçu" }));
-    const audio = MockAudio.instances[0];
-    act(() => {
-      audio.onloadeddata?.();
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Écouter l'aperçu" }));
     });
+    const audio = MockAudio.instances[0];
 
     rerender(<ParametresAudio {...props} volume={35} vitesse={1.75} />);
 
     expect(audio.volume).toBe(0.35);
     expect(audio.playbackRate).toBe(1.75);
+    expect(MockAudio.instances).toHaveLength(1);
   });
 
-  it("interrompt la lecture en cours et efface une éventuelle erreur lors d'un changement de voix", async () => {
-    const user = userEvent.setup();
-    const props = creerProps();
+  it("interrompt la lecture, annule le silence et efface l'erreur lors d'un changement de voix", async () => {
+    vi.useFakeTimers();
+    const props = creerProps({ silence: 3 });
     render(<ParametresAudio {...props} />);
 
-    await user.click(screen.getByRole("button", { name: "Écouter l'aperçu" }));
-    const audio = MockAudio.instances[0];
-    act(() => {
-      audio.onerror?.();
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Écouter l'aperçu" }));
     });
-    expect(screen.getByText(/Impossible de charger/i)).toBeInTheDocument();
+    const audio = MockAudio.instances[0];
 
-    await user.selectOptions(screen.getByLabelText("Type de voix"), "onyx");
+    // Passage en phase de silence
+    act(() => {
+      audio.onended?.();
+    });
+    expect(screen.getByText("Silence (3 sec)...")).toBeInTheDocument();
+
+    // Changement de voix pendant le silence
+    fireEvent.change(screen.getByLabelText("Type de voix"), {
+      target: { value: "onyx" },
+    });
 
     expect(audio.pause).toHaveBeenCalledTimes(1);
     expect(props.setVoix).toHaveBeenCalledWith("onyx");
-    expect(screen.queryByText(/Impossible de charger/i)).not.toBeInTheDocument();
+
+    // Même après 5 s, la piste traduction ne se déclenche jamais
+    await act(async () => {
+      vi.advanceTimersByTime(5000);
+    });
+    expect(MockAudio.instances).toHaveLength(1);
   });
 
-  it("met l'audio en pause au démontage du composant", async () => {
-    const user = userEvent.setup();
-    const { unmount } = render(<ParametresAudio {...creerProps()} />);
+  it("met l'audio en pause et annule le timer au démontage du composant", async () => {
+    vi.useFakeTimers();
+    const { unmount } = render(<ParametresAudio {...creerProps({ silence: 3 })} />);
 
-    await user.click(screen.getByRole("button", { name: "Écouter l'aperçu" }));
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Écouter l'aperçu" }));
+    });
     const audio = MockAudio.instances[0];
     act(() => {
-      audio.onloadeddata?.();
+      audio.onended?.();
     });
 
     unmount();
     expect(audio.pause).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      vi.advanceTimersByTime(5000);
+    });
+    expect(MockAudio.instances).toHaveLength(1);
   });
 
   it("se démonte proprement sans erreur lorsqu'aucun aperçu n'a jamais été lancé", () => {
