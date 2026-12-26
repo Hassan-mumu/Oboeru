@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { getMesLecons } from "@/src/api/lecons";
-import { LeconResume } from "@/src/types/lecons";
+import { getMesLecons, getLeconDetail, getMotAudioUrl } from "@/src/api/lecons";
+import { LeconResume,LeconDetail } from "@/src/types/lecons";
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
 
@@ -159,6 +159,95 @@ describe("api/lecons — getMesLecons", () => {
         method: "GET",
         credentials: "include",
       }
+    );
+  });
+});
+
+describe("getLeconDetail", () => {
+  const leconDetailMock : LeconDetail = {
+    lecon_id: "lecon-401",
+    titre: "Japonais JLPT N5",
+    format_export: "mp3",
+    source_import: "excel",
+    nb_ecoutes: 2,
+    nb_mots: 1,
+    date_creation: "2026-12-20T10:00:00Z",
+    tags: [],
+    parametres_audio: { voix: "nova", silence: 3, volume: 80, vitesse: 1 },
+    parametres_sortie: { utiliser_traduction: true },
+    a_fichier_statique: false,
+    mots: [
+      {
+        mot_id: "mot-1",
+        mot_source: "ありがとう",
+        mot_traduction: "Merci",
+        position: 0,
+        a_audio_source: true,
+        a_audio_traduction: true,
+      },
+    ],
+  };
+
+  it("récupère le détail d'une leçon avec credentials: include", async () => {
+    const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValueOnce({
+      ok: true,
+      status: 200,
+      json: async () => leconDetailMock,
+    } as Response);
+
+    const result = await getLeconDetail("lecon-401");
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      expect.stringMatching(/\/api\/lecons\/lecon-401$/),
+      { method: "GET", credentials: "include" }
+    );
+    expect(result).toEqual(leconDetailMock);
+  });
+
+  it("lève une erreur de session expirée sur un statut 401", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce({
+      ok: false,
+      status: 401,
+      json: async () => ({ detail: "Non authentifié" }),
+    } as Response);
+
+    await expect(getLeconDetail("lecon-401")).rejects.toThrow(
+      "Session expirée, veuillez vous reconnecter."
+    );
+  });
+
+  it("remonte le champ detail du backend en cas de 404", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce({
+      ok: false,
+      status: 404,
+      json: async () => ({ detail: "Leçon introuvable." }),
+    } as Response);
+
+    await expect(getLeconDetail("inconnue")).rejects.toThrow(
+      "Leçon introuvable."
+    );
+  });
+
+  it("lève un message générique si l'erreur serveur ne contient pas de detail", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce({
+      ok: false,
+      status: 500,
+      json: async () => null,
+    } as Response);
+
+    await expect(getLeconDetail("lecon-401")).rejects.toThrow(
+      /impossible de charger/i
+    );
+  });
+});
+
+describe("getMotAudioUrl", () => {
+  it("construit les URLs audio source et traduction", () => {
+    expect(getMotAudioUrl("lecon-1", "mot-2", "source")).toMatch(
+      /\/api\/lecons\/lecon-1\/mots\/mot-2\/audio\/source$/
+    );
+    expect(getMotAudioUrl("lecon-1", "mot-2", "traduction")).toMatch(
+      /\/api\/lecons\/lecon-1\/mots\/mot-2\/audio\/traduction$/
     );
   });
 });

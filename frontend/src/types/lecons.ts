@@ -32,3 +32,31 @@ export interface MediaFiltersBarProps {
   onTagChange: (value: string) => void
   selectedTagId: string;
 }
+
+export interface MotLecteur {
+  mot_id: string;
+  mot_source: string;
+  mot_traduction: string | null;
+  position: number;
+  a_audio_source: boolean;
+  a_audio_traduction: boolean;
+}
+
+export interface ParametresAudioLecon {
+  voix?: string;
+  volume?: number;
+  vitesse?: number;
+  silence?: number;
+}
+
+export interface ParametresSortieLecon {
+  utiliser_traduction?: boolean;
+  langue_traduction?: string;
+}
+
+export interface LeconDetail extends LeconResume {
+  parametres_audio: ParametresAudioLecon;
+  parametres_sortie: ParametresSortieLecon;
+  a_fichier_statique: boolean;
+  mots: MotLecteur[];
+}

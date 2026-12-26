@@ -1,4 +1,6 @@
+import os
 from fastapi import APIRouter, Depends, Query, HTTPException
+from fastapi.responses import FileResponse
 from typing import Literal
 import uuid
 from sqlalchemy import func
@@ -6,7 +8,7 @@ from sqlalchemy.orm import Session, selectinload
 from sqlalchemy.sql.functions import count
 
 from models import Utilisateur, Mot, Lecon, Tag
-from schemas.lecons import LeconResume
+from schemas.lecons import LeconResume, LeconDetail, MotLecteur
 from schemas.tags import TagResponse, TagAssignation
 
 from database import get_db
@@ -126,3 +128,66 @@ def assigner_tags_mot(
     db.commit()
     
     return sorted(mot.tags, key= lambda t: t.nom.lower())
+
+
+@router.get("/{lecon_id}", response_model=LeconDetail)
+def recuperer_detail_lecon(lecon_id : uuid.UUID,
+                           db: Session = Depends(get_db),
+                           current_user: Utilisateur = Depends(get_current_user)
+):
+    
+    lecon = db.query(Lecon).options(
+        selectinload(Lecon.tags), selectinload(Lecon.mots)).filter(
+            Lecon.lecon_id == lecon_id, Lecon.user_id == current_user.user_id).first()
+        
+    if not lecon :
+        raise HTTPException(status_code=404, detail="Leçon introuvable.")
+    
+    mots_trie = sorted(lecon.mots, key = lambda m: m.position)
+
+    mots_lecteur = [ MotLecteur(mot_id=mot.mot_id,
+                                mot_source=mot.mot_source,
+                                mot_traduction=mot.mot_traduction,
+                                position=mot.position,
+                                a_audio_source=bool(mot.chemin_audio_source),
+                                a_audio_traduction=bool(mot.chemin_audio_traduction),
+                                ) for mot in mots_trie]
+    
+    lecon_detail = LeconDetail(lecon_id=lecon.lecon_id,
+                               titre=lecon.titre,
+                               format_export=lecon.format_export,
+                               source_import=lecon.source_import,
+                               nb_ecoutes=lecon.nb_ecoutes,
+                               nb_mots=len(mots_lecteur),
+                               date_creation=lecon.date_creation,
+                               tags=[ TagResponse.model_validate(t) for t in sorted(lecon.tags, key= lambda t : t.nom.lower() )],
+                               parametres_audio=lecon.parametres_audio or {},
+                               parametres_sortie=lecon.parametres_sortie or {},
+                               a_fichier_statique=bool(lecon.chemin_fichier_statique),
+                               mots=mots_lecteur)
+    
+    return lecon_detail
+
+
+@router.get("/{lecon_id}/mots/{mot_id}/audio/{type_audio}", response_class=FileResponse)
+def recuperer_audio_mot(lecon_id: uuid.UUID,mot_id: uuid.UUID,
+                        type_audio: Literal["source", "traduction"],
+                        db: Session = Depends(get_db),
+                        current_user: Utilisateur = Depends(get_current_user)
+):
+    
+    mot = db.query(Mot
+                   ).join(Lecon
+                             ).filter(Mot.mot_id == mot_id,
+                                      Mot.lecon_id == lecon_id,
+                                      Lecon.user_id == current_user.user_id).first()
+                             
+    if not mot:
+        raise HTTPException(status_code=404, detail="Mot introuvable.")
+    
+    chemin = mot.chemin_audio_source if type_audio == "source" else mot.chemin_audio_traduction
+    
+    if not chemin or not os.path.isfile(chemin):
+        raise HTTPException(status_code=404, detail="Fichier audio introuvable.")
+    
+    return FileResponse(chemin, media_type="audio/mpeg")

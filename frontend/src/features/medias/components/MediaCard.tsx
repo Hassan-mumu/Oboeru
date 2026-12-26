@@ -1,7 +1,7 @@
 "use client";
 
 import { Download, Pencil, Trash2, Video, Volume2, Tag as TagIcon, Plus } from "lucide-react";
-import Button from "@/src/components/ui/Button";
+import Link from "next/link"
 import Card from "@/src/components/ui/Card";
 import { LeconResume } from "@/src/types/lecons";
 
@@ -137,14 +137,13 @@ export function MediaCard({ lecon, onManageTags }: MediaCardProps) {
             </button>
           </div>
 
-          <Button
-            type="button"
-            variant="primary"
-            disabled
-            title="Mode révision disponible prochainement"
+          <Link
+            href={`/mes-medias/${lecon.lecon_id}/reviser`}
+            title="Mode révision"
+            className="inline-flex items-center justify-center rounded-lg bg-[#2A5B45] px-4 py-2 text-sm font-medium text-white shadow-sm transition hover:bg-[#1E4433]"
           >
             Réviser
-          </Button>
+          </Link>
         </div>
       </article>
     </Card>

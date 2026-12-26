@@ -1,0 +1,33 @@
+import { MotLecteur } from "@/src/types/lecons";
+import { PlayerPhase } from "@/src/features/player/hooks/useLessonPlayer";
+
+
+export interface PlayerStageProps {
+  currentMot: MotLecteur | null;
+  phase: PlayerPhase;
+  isPlaying: boolean;
+  isTranslationVisible: boolean;
+  hasTranslation: boolean;
+  totalMots: number;
+  onSkip: () => void;
+  onRestart: () => void;
+}
+
+export interface PlayerControlsProps {
+  currentIndex: number;
+  totalMots: number;
+  isPlaying: boolean;
+  volume: number;
+  isMuted: boolean;
+  canGoPrevious: boolean;
+  canGoNext: boolean;
+  progressPercent: number;
+  isFullscreen: boolean;
+  onTogglePlayPause: () => void;
+  onPrevious: () => void;
+  onNext: () => void;
+  onGoToIndex: (index: number) => void;
+  onVolumeChange: (volume: number) => void;
+  onToggleMute: () => void;
+  onToggleFullscreen: () => void;
+}
