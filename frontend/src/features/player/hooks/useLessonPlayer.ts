@@ -86,11 +86,14 @@ export function useLessonPlayer(lecon: LeconDetail) {
       },
       [totalMots],
     )
+    const currentMotId = currentMot?.mot_id ?? null;
+    const hasAudioSource = currentMot?.a_audio_source ?? false;
+    const hasAudioTranslation = currentMot?.a_audio_traduction ?? false;
 
     useEffect(() => {
         clearMedia();
 
-        if ( !isPlaying || !currentMot || phase === "idle" || phase === "completed"){ return clearMedia}
+        if ( !isPlaying || !currentMotId || phase === "idle" || phase === "completed"){ return clearMedia}
 
         let cancelled = false;
 
@@ -107,7 +110,7 @@ export function useLessonPlayer(lecon: LeconDetail) {
         onDone: () => void,
         fallbackMs: number
         ) => {
-                const hasAudio = typeAudio === "source" ? currentMot?.a_audio_source : currentMot?.a_audio_traduction  
+                const hasAudio = typeAudio === "source" ? hasAudioSource : hasAudioTranslation  
                 if (!hasAudio) {
                     schedule(onDone, fallbackMs);
                     return;
@@ -117,7 +120,7 @@ export function useLessonPlayer(lecon: LeconDetail) {
                 audio.crossOrigin = "use-credentials";
                 audio.volume = isMutedRef.current ? 0 : volumeRef.current
                 audio.playbackRate = playbackRate
-                audio.src = getMotAudioUrl(lecon.lecon_id, currentMot.mot_id, typeAudio)
+                audio.src = getMotAudioUrl(lecon.lecon_id, currentMotId, typeAudio)
                 
                 audio.onended = () =>{if (!cancelled){onDone();}} 
                 audio.onerror = () =>{if (!cancelled){schedule(onDone,fallbackMs)}};
@@ -152,7 +155,9 @@ export function useLessonPlayer(lecon: LeconDetail) {
         };
     }, [advanceToNextWord,
         clearMedia,
-        currentMot,
+        currentMotId,
+        hasAudioSource,
+        hasAudioTranslation,
         hasTranslation,
         lecon.lecon_id,
         phase,

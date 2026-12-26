@@ -29,8 +29,8 @@ describe("MediaCard", () => {
     expect(screen.getByText(/14 mots \(excel\)/i)).toBeTruthy();
     expect(screen.getByText(/0 écoute/i)).toBeTruthy();
 
-    const boutonReviser = screen.getByRole("button", { name: "Réviser" });
-    expect((boutonReviser as HTMLButtonElement).disabled).toBe(true);
+    const reviserLink = screen.getByRole("link", { name: /réviser/i });
+    expect(reviserLink).toHaveAttribute("href", `/mes-medias/${BASE_LECON.lecon_id}/reviser`);
   });
 
   it("affiche l'icône vidéo pour un format mp4 ainsi que le singulier pour 1 mot et le pluriel pour plusieurs écoutes", () => {
