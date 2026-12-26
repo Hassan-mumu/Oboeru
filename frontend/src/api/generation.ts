@@ -28,3 +28,11 @@ export function getProgressionUrl(taskId: string): string {
 export function getDownloadUrl(taskId: string): string {
     return `${API_BASE_URL}/api/telecharger/${taskId}`
 }
+
+export function getPreviewAudioUrl(voix: string, partie: "source" | "traduction"): string {
+  // TODO : construire et retourner `${API_BASE_URL}/test-tts/?voix=...&partie=...`
+  // (indice : tu peux utiliser URLSearchParams comme dans getMesLecons)
+
+  const url  = `${API_BASE_URL}/test-tts/?voix=${voix}&partie=${partie}`
+  return url
+}

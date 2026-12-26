@@ -119,6 +119,7 @@ export function LessonPlayer({ lecon, onQuit }: LessonPlayerProps) {
             totalMots={player.totalMots}
             isPlaying={player.isPlaying}
             volume={player.volume}
+            silenceSeconds={player.silenceSeconds}            
             isMuted={player.isMuted}
             canGoPrevious={player.canGoPrevious}
             canGoNext={player.canGoNext}
@@ -129,6 +130,7 @@ export function LessonPlayer({ lecon, onQuit }: LessonPlayerProps) {
             onNext={player.next}
             onGoToIndex={player.goToIndex}
             onVolumeChange={player.setVolume}
+            onSilenceChange={player.setSilenceSeconds}
             onToggleMute={player.toggleMute}
             onToggleFullscreen={toggleFullscreen}
         />

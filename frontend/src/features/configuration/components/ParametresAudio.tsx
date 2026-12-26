@@ -1,14 +1,15 @@
 "use client";
 
-import React, { useState, useRef, useEffect } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Pause, Play } from "lucide-react";
 import Card from "@/src/components/ui/Card";
 import Button from "@/src/components/ui/Button";
 import AlertMessage from "@/src/components/ui/AlertMessage";
 import SegmentedBar from "@/src/components/ui/SegmentedBar";
 import SpeedSelector from "@/src/components/ui/SpeedSelector";
+import { getPreviewAudioUrl } from "@/src/api/generation";
 
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
+type PreviewPhase = "idle" | "source" | "waiting" | "traduction";
 
 interface ParametresAudioProps {
   voix: string;
@@ -33,75 +34,130 @@ export default function ParametresAudio({
 }: ParametresAudioProps) {
   const [isPlaying, setIsPlaying] = useState<boolean>(false);
   const [isLoading, setIsLoading] = useState<boolean>(false);
+  const [previewPhase, setPreviewPhase] = useState<PreviewPhase>("idle");
   const [audioError, setAudioError] = useState<string | null>(null);
+
   const audioRef = useRef<HTMLAudioElement | null>(null);
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const volumeRef = useRef(volume);
+  const vitesseRef = useRef(vitesse);
+  const silenceRef = useRef(silence);
 
-  // Applique le volume et la vitesse en direct si un aperçu est en cours de lecture
-  useEffect(() => {
-    if (audioRef.current) {
-      audioRef.current.volume = Math.min(1, Math.max(0, volume / 100));
-      audioRef.current.playbackRate = vitesse;
+  useEffect ( () => {
+    volumeRef.current = volume;
+    vitesseRef.current = vitesse;
+    silenceRef.current = silence;
+
+    if (audioRef.current){
+      audioRef.current.volume = Math.max(Math.min(1,volume / 100),0);
+      audioRef.current.playbackRate = vitesse ;
     }
-  }, [volume, vitesse]);
+  
+  },[volume, vitesse, silence])
 
-  const handleVoixChange = (newVoix: string) => {
-    if (audioRef.current) {
-      audioRef.current.pause();
-    }
-    setIsPlaying(false);
-    setIsLoading(false);
-    setAudioError(null);
-    setVoix(newVoix);
-  };
+  const stopPreview = useCallback(
+    () => {
+      if(timerRef.current !== null){
+        clearTimeout(timerRef.current);
+        timerRef.current = null;
+      } 
 
-  const handleTogglePlay = () => {
-    if (isPlaying && audioRef.current) {
-      audioRef.current.pause();
+      if (audioRef.current){
+        audioRef.current.onended = null;
+        audioRef.current.onerror = null;
+        audioRef.current.pause();
+        audioRef.current.removeAttribute("src");
+        audioRef.current = null;
+        
+      }
       setIsPlaying(false);
-      return;
-    }
+      setIsLoading(false);
+      setPreviewPhase("idle");
+    },
+    [],
+  )
 
-    if (isLoading) return;
-    setAudioError(null);
+  function playPart(partie: "source" | "traduction", onDone: () => void){
+
     setIsLoading(true);
+    setPreviewPhase(partie);
 
-    const url = `${API_BASE_URL}/test-tts/?voix=${voix}`;
-
-    if (audioRef.current) {
-      audioRef.current.pause();
-    }
-
-    const audio = new Audio(url);
-    audio.volume = Math.min(1, Math.max(0, volume / 100));
-    audio.playbackRate = vitesse;
+    const audio = new Audio(getPreviewAudioUrl(voix, partie));
+    audio.volume = Math.max(Math.min(volumeRef.current / 100, 1),0);
+    audio.playbackRate = vitesseRef.current;
     audioRef.current = audio;
 
-    audio.onloadeddata = () => {
-      setIsLoading(false);
-      setIsPlaying(true);
-      audio.play();
-    };
-
-    audio.onended = () => {
-      setIsPlaying(false);
-    };
-
-    audio.onerror = () => {
-      setIsLoading(false);
-      setIsPlaying(false);
-      setAudioError(
-        "Impossible de charger l'aperçu audio. Vérifiez que le backend est lancé."
-      );
-    };
-  };
-
-  useEffect(() => {
-    return () => {
-      if (audioRef.current) {
-        audioRef.current.pause();
+    audio.onended =  () => {
+      if (audioRef.current === audio){
+        onDone();
       }
     };
-  }, [voix]);
+    
+    audio.onerror = () => {
+      if (audioRef.current === audio) {
+        stopPreview();
+        setAudioError("Impossible de charger l'aperçu audio. Vérifiez que le backend est lancé.")
+      }
+    };
+
+    const playPromise = audio.play();
+    if (playPromise && typeof playPromise.then === "function"){
+      playPromise.then(() => {
+         if (audioRef.current === audio)
+         setIsLoading(false); }
+      ).catch( () => {
+         if (audioRef.current === audio) {
+          stopPreview();
+          setAudioError("Impossible de charger l'aperçu audio. Vérifiez que le backend est lancé.");
+        }
+      })  
+    }else {
+      setIsLoading(false);
+    }
+  }
+
+  function handleVoixChange(newVoix: string){
+    stopPreview();
+    setAudioError(null);
+    setVoix(newVoix);
+  }
+
+  function handleTogglePlay(){
+    if (isPlaying || isLoading){
+      stopPreview();
+      return;
+    }
+    stopPreview();
+    setAudioError(null);
+    setIsPlaying(true);
+    playPart("source", () => {
+      const delayMs = Math.max(0, silenceRef.current) * 1000
+      if (delayMs === 0) {
+        playPart("traduction", stopPreview)
+      } else {
+        setPreviewPhase("waiting");
+        timerRef.current = setTimeout(() => {
+          timerRef.current = null
+          playPart("traduction", stopPreview)
+        }, delayMs);
+      }
+
+    })
+
+  }
+
+  useEffect( () => {
+    return stopPreview
+  }, [voix, stopPreview])
+
+  const phaseBadgeText =
+    previewPhase === "source"
+      ? "1/2 — Mot source..."
+      : previewPhase === "waiting"
+        ? `Silence (${silence} sec)...`
+        : previewPhase === "traduction"
+          ? "2/2 — Traduction..."
+          : null;
 
   return (
     <Card title="Paramètres Audio">
@@ -153,22 +209,22 @@ export default function ParametresAudio({
           formatValue={(v) => `${v} sec`}
         />
 
-        {/* Bouton d'aperçu */}
-        <div className="pt-2">
+        {/* Bouton d'aperçu + indicateur de phase */}
+        <div className="flex flex-wrap items-center gap-3 pt-2">
           <Button
             type="button"
             variant="primary"
             onClick={handleTogglePlay}
             isLoading={isLoading}
-            loadingText="Génération de l'audio..."
+            loadingText="Chargement de l'aperçu..."
             aria-label={
-              isPlaying ? "Mettre l'aperçu en pause" : "Écouter l'aperçu"
+              isPlaying ? "Arrêter l'aperçu" : "Écouter l'aperçu"
             }
           >
             {isPlaying ? (
               <>
                 <Pause className="h-4 w-4" />
-                <span>Mettre en pause</span>
+                <span>Arrêter l&apos;aperçu</span>
               </>
             ) : (
               <>
@@ -177,6 +233,12 @@ export default function ParametresAudio({
               </>
             )}
           </Button>
+
+          {phaseBadgeText && (
+            <span className="rounded-full bg-[#2A5B45]/10 px-3 py-1 text-xs font-medium text-[#2A5B45]">
+              {phaseBadgeText}
+            </span>
+          )}
         </div>
       </div>
     </Card>

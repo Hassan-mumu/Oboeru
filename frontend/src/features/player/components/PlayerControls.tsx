@@ -1,4 +1,5 @@
 "use client";
+import {useState} from "react"
 
 import {
   Maximize,
@@ -10,6 +11,7 @@ import {
   SkipForward,
   Volume2,
   VolumeX,
+  X,
 } from "lucide-react";
 import { PlayerControlsProps } from "@/src/types/player";
 
@@ -23,11 +25,13 @@ export function PlayerControls({
   canGoNext,
   progressPercent,
   isFullscreen,
+  silenceSeconds,
   onTogglePlayPause,
   onPrevious,
   onNext,
   onGoToIndex,
   onVolumeChange,
+  onSilenceChange,
   onToggleMute,
   onToggleFullscreen,
 }: PlayerControlsProps) {
@@ -36,6 +40,8 @@ export function PlayerControls({
   const effectiveVolume = isMuted ? 0 : volume;
   const isEffectivelyMuted = isMuted || volume === 0;
   const maxWordIndex = Math.max(0, totalMots - 1)
+
+  const [isSettingsOpen, setIsSettingsOpen] = useState(false);
 
   function handleSeekChange(e:React.ChangeEvent<HTMLInputElement>){
     const newIndex = Number(e.target.value);
@@ -47,9 +53,61 @@ export function PlayerControls({
     onVolumeChange(newVolume);
   }
 
+  function handleSilenceInputChange(e: React.ChangeEvent<HTMLInputElement>){
+    onSilenceChange(Number(e.target.value));
+  }
+
   return (
-    <div className="bg-linear-to-t from-neutral-950 via-neutral-900 to-neutral-800/95 px-4 pt-3 pb-4 text-white sm:px-6">
+    <div className="relative bg-linear-to-t from-neutral-950 via-neutral-900 to-neutral-800/95 px-4 pt-3 pb-4 text-white sm:px-6">
       {/* Barre de progression interactive */}
+      {isSettingsOpen && (
+        <div
+          role="dialog"
+          aria-label="Paramètres du lecteur"
+          className="absolute right-4 bottom-full z-20 mb-2 w-72 rounded-xl border border-slate-700 bg-neutral-900/95 p-4 text-white shadow-xl backdrop-blur sm:right-6"
+        >
+          <div className="mb-3 flex items-center justify-between">
+            <span className="text-xs font-semibold tracking-wider text-slate-300 uppercase">
+              Réglages en direct
+            </span>
+            <button
+              type="button"
+              onClick={() => setIsSettingsOpen(false)}
+              aria-label="Fermer les paramètres"
+              className="rounded-md p-1 text-slate-400 transition hover:bg-white/10 hover:text-white"
+            >
+              <X className="h-4 w-4" aria-hidden="true" />
+            </button>
+          </div>
+
+          <div className="space-y-2">
+            <div className="flex items-center justify-between text-sm">
+              <label htmlFor="player-silence-range" className="text-slate-200">
+                Temps de silence
+              </label>
+              <span className="font-semibold text-emerald-400">
+                {/* TODO C1 : afficher `${silenceSeconds} sec` */ `${silenceSeconds} sec`}
+              </span>
+            </div>
+
+            <input
+              id="player-silence-range"
+              type="range"
+              min={0}
+              max={10}
+              step={0.5}
+              value={/* TODO C2 : silenceSeconds */ silenceSeconds}
+              onChange={/* TODO C3 : handleSilenceInputChange */ handleSilenceInputChange}
+              aria-label="Temps de silence en secondes"
+              className="h-1.5 w-full cursor-pointer accent-emerald-400"
+            />
+
+            <p className="text-xs text-slate-400">
+              Appliqué immédiatement sans regénérer l&apos;audio.
+            </p>
+          </div>
+        </div>
+      )}
       <div className="mb-3 flex items-center gap-3">
         <div className="relative flex flex-1 items-center">
           <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/20">
@@ -149,10 +207,13 @@ export function PlayerControls({
 
           <button
             type="button"
-            disabled
+            onClick={() => setIsSettingsOpen((prev) => !prev)}
             aria-label="Paramètres du lecteur"
-            title="Options de révision disponibles prochainement"
-            className="flex h-8 w-8 items-center justify-center rounded-full text-white/50 disabled:cursor-not-allowed"
+            aria-expanded={isSettingsOpen}
+            title="Paramètres du lecteur"
+            className={`flex h-8 w-8 items-center justify-center rounded-full transition hover:bg-white/15 ${
+              isSettingsOpen ? "bg-white/20 text-emerald-400" : "text-white"
+            }`}
           >
             <Settings className="h-4 w-4" aria-hidden="true" />
           </button>

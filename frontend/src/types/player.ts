@@ -19,6 +19,7 @@ export interface PlayerControlsProps {
   isPlaying: boolean;
   volume: number;
   isMuted: boolean;
+  silenceSeconds: number;  
   canGoPrevious: boolean;
   canGoNext: boolean;
   progressPercent: number;
@@ -28,6 +29,8 @@ export interface PlayerControlsProps {
   onNext: () => void;
   onGoToIndex: (index: number) => void;
   onVolumeChange: (volume: number) => void;
+  onSilenceChange: (seconds: number) => void;
   onToggleMute: () => void;
   onToggleFullscreen: () => void;
+  
 }

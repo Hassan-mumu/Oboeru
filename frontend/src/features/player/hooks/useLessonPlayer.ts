@@ -28,7 +28,6 @@ export function useLessonPlayer(lecon: LeconDetail) {
     const totalMots = mots.length;
 
     const silence = lecon.parametres_audio.silence ?? 3;
-    const silenceSeconds =  silence >= 0 ? silence : 3 ;
     const speed = lecon.parametres_audio.vitesse ?? 1;
     const playbackRate =  speed >= 0.5 && speed <= 2 ? speed : 1 ;
     const utiliserTraduction = lecon.parametres_sortie.utiliser_traduction ?? true;
@@ -37,11 +36,13 @@ export function useLessonPlayer(lecon: LeconDetail) {
     const [phase, setPhase] = useState<PlayerPhase>("idle");
     const [isPlaying, setIsPlaying] = useState(false);
     const [volume, setVolumeState] = useState( () => normalizeInitialVolume(lecon.parametres_audio.volume));
+    const [silenceSeconds, setSilenceSecondsState] = useState(silence >= 0 && silence <= 10 ? silence : 3 )
     const [isMuted, setIsMuted] = useState(false);
 
     const audioRef = useRef<HTMLAudioElement | null>(null);
     const timerRef = useRef<ReturnType <typeof setTimeout> | null>(null);
     const volumeRef = useRef(volume);
+    const silenceRef = useRef(silenceSeconds);
     const isMutedRef = useRef(isMuted);
 
     const currentMot : MotLecteur | null = mots[currentIndex] ? mots[currentIndex] : null
@@ -71,6 +72,19 @@ export function useLessonPlayer(lecon: LeconDetail) {
             audioRef.current.volume = isMuted ? 0 : volume
         }
     },[isMuted, volume])
+
+    useEffect(() => {
+        silenceRef.current = silenceSeconds;
+    }, [silenceSeconds])
+    
+    const setSilenceSeconds = useCallback(
+      (nextSilence: number) => {
+        const clamped = Math.max(Math.min(nextSilence, 10), 0) 
+        setSilenceSecondsState(clamped)
+      },
+      [],
+    )
+    
 
     const advanceToNextWord = useCallback(
       () => {
@@ -143,7 +157,7 @@ export function useLessonPlayer(lecon: LeconDetail) {
             schedule(() => {
                 if(hasTranslation){setPhase("playing_translation");}
                 else {advanceToNextWord();}
-            }, silenceSeconds * 1000);
+            }, silenceRef.current * 1000);
 
         }else if (phase === "playing_translation"){
             playAudioFile("traduction", ()=> schedule(advanceToNextWord, TRANSITION_NEXT_WORD_MS), FALLBACK_TRANSLATION_MS)
@@ -162,7 +176,6 @@ export function useLessonPlayer(lecon: LeconDetail) {
         lecon.lecon_id,
         phase,
         playbackRate,
-        silenceSeconds,
         isPlaying,
         currentIndex
     ]);
@@ -290,7 +303,7 @@ export function useLessonPlayer(lecon: LeconDetail) {
         canGoPrevious: currentIndex > 0 || phase === "completed",
         canGoNext: currentIndex < totalMots - 1,
         progressPercent: totalMots > 0 ? ((currentIndex + 1) / totalMots) * 100 : 0,
-        play, pause, togglePlayPause, skip, goToIndex, next, previous, restart, stop, setVolume, toggleMute,
+        play, pause, togglePlayPause, skip, goToIndex, next, previous, restart, stop, setVolume, setSilenceSeconds, toggleMute,
   };
 
 }
