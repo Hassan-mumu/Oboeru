@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { getDownloadUrl, getProgressionUrl, startGeneration } from "@/src/api/generation";
 import { GenerationPayload } from "@/src/types/generation";
+import { getPreviewAudioUrl } from "@/src/api/generation";
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
 
@@ -75,5 +76,18 @@ describe("api/generation", () => {
 
   it("getDownloadUrl construit l'URL de téléchargement complète avec le taskId", () => {
     expect(getDownloadUrl("abc-123")).toBe(`${API_BASE_URL}/api/telecharger/abc-123`);
+  });
+});
+
+
+describe("getPreviewAudioUrl", () => {
+  it("construit les URLs d'aperçu avec la voix et la partie demandées", () => {
+    const sourceUrl = getPreviewAudioUrl("nova", "source");
+    const tradUrl = getPreviewAudioUrl("onyx", "traduction");
+
+    expect(sourceUrl).toMatch(/\/test-tts\/\?.*voix=nova/);
+    expect(sourceUrl).toMatch(/partie=source/);
+    expect(tradUrl).toMatch(/\/test-tts\/\?.*voix=onyx/);
+    expect(tradUrl).toMatch(/partie=traduction/);
   });
 });

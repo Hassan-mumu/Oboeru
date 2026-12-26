@@ -106,7 +106,7 @@ def _parser_evenements_sse(texte_reponse: str) -> list[dict]:
 
 
 # =====================================================================
-# 1. APERÇU VOCAL — GET /test-tts/ (US-206)
+# 1. APERÇU VOCAL — GET /test-tts/ 
 # =====================================================================
 
 def test_tester_voix_succes_parametres_par_defaut(client, fake_mp3_bytes):
@@ -118,44 +118,58 @@ def test_tester_voix_succes_parametres_par_defaut(client, fake_mp3_bytes):
 
     assert res.status_code == 200
     assert res.headers["content-type"].startswith("audio/mpeg")
+    assert "max-age=86400" in res.headers.get("cache-control", "")
     assert res.content == fake_mp3_bytes
     mock_tts.assert_called_once_with(
-        texte="Ceci est un test de la voix sélectionnée pour votre leçon.",
+        texte="Bonjour, voici le premier mot de votre leçon.",
         voix="nova",
-        nom_fichier="apercu_nova.mp3",
+        nom_fichier="apercu_nova_source.mp3",
+        sous_dossier="previews",
     )
 
 
-def test_tester_voix_succes_parametres_personnalises(client, fake_mp3_bytes):
+def test_tester_voix_succes_partie_traduction_et_cache_disque(client, fake_mp3_bytes):
     with patch(
         "routes.generation.generer_audio_mot",
         side_effect=_creer_mock_tts(fake_mp3_bytes),
     ) as mock_tts:
-        res = client.get("/test-tts/", params={"voix": "onyx", "texte": "こんにちは"})
+        # 1er appel : génère le fichier dans audio/previews/
+        res1 = client.get("/test-tts/", params={"voix": "onyx", "partie": "traduction"})
+        # 2e appel identique : servi depuis le cache sans rappeler le TTS
+        res2 = client.get("/test-tts/", params={"voix": "onyx", "partie": "traduction"})
 
-    assert res.status_code == 200
-    assert res.headers["content-type"].startswith("audio/mpeg")
-    assert res.content == fake_mp3_bytes
+    assert res1.status_code == 200
+    assert res2.status_code == 200
+    assert res1.headers["content-type"].startswith("audio/mpeg")
+    assert res1.content == fake_mp3_bytes
+    assert res2.content == fake_mp3_bytes
     mock_tts.assert_called_once_with(
-        texte="こんにちは",
+        texte="Et voici sa traduction après votre temps de silence.",
         voix="onyx",
-        nom_fichier="apercu_onyx.mp3",
+        nom_fichier="apercu_onyx_traduction.mp3",
+        sous_dossier="previews",
     )
 
 
-def test_tester_voix_echec_tts_renvoie_json_erreur(client):
+def test_tester_voix_parametres_invalides_renvoie_400(client):
+    res_voix = client.get("/test-tts/", params={"voix": "inconnue", "partie": "source"})
+    assert res_voix.status_code == 400
+    assert res_voix.json()["detail"] == "Voix non supportée."
+
+    res_partie = client.get("/test-tts/", params={"voix": "nova", "partie": "autre"})
+    assert res_partie.status_code == 400
+    assert res_partie.json()["detail"] == "Partie d'aperçu invalide."
+
+
+def test_tester_voix_echec_tts_renvoie_500(client):
     with patch(
         "routes.generation.generer_audio_mot",
         return_value={"succes": False, "erreur": "Clé API OpenAI invalide"},
     ):
         res = client.get("/test-tts/", params={"voix": "alloy"})
 
-    assert res.status_code == 200
-    assert res.headers["content-type"].startswith("application/json")
-    assert res.json() == {
-        "erreur": "La génération a échoué",
-        "details": "Clé API OpenAI invalide",
-    }
+    assert res.status_code == 500
+    assert res.json()["detail"] == "Clé API OpenAI invalide"
 
 
 # =====================================================================

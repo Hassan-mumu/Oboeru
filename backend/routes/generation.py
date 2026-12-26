@@ -2,8 +2,9 @@ import asyncio
 import json
 import uuid
 from typing import Any, Dict, Optional
+from pathlib import Path
 
-from fastapi import APIRouter, BackgroundTasks, Depends
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
 from fastapi.responses import FileResponse, StreamingResponse
 from models import Utilisateur
 
@@ -13,6 +14,13 @@ from services.tts_services import generer_audio_mot
 from services.auth_services import get_current_user_optional
 
 router = APIRouter(tags=["Génération Audio"])
+
+VOIX_AUTORISEES = {"nova", "alloy", "onyx"}
+
+TEXTES_APERCU = {
+    "source": "Bonjour, voici le premier mot de votre leçon.",
+    "traduction": "Et voici sa traduction après votre temps de silence.",
+}
 
 # État en mémoire des générations en cours
 taches_actives: Dict[str, Dict[str, Any]] = {}
@@ -65,20 +73,51 @@ def tache_generation_arriere_plan(task_id: str, payload: GenerationPayload, user
     taches_actives[task_id]["termine"] = True
 
 @router.get("/test-tts/")
-async def tester_voix(
-    voix: str = "nova",
-    texte: str = "Ceci est un test de la voix sélectionnée pour votre leçon.",
-):
-    """Route dynamique pour l'aperçu vocal (US-206)."""
-    resultat = generer_audio_mot(
-        texte=texte,
-        voix=voix,
-        nom_fichier=f"apercu_{voix}.mp3",
-    )
+async def tester_voix(voix: str = "nova", partie: str = "source" ):
+    """Route d'aperçu vocal statique avec cache disque (US-302b)."""
+    # TODO 1 : Valider `voix` et `partie`
+    # - Si `voix` n'est pas dans VOIX_AUTORISEES -> lever HTTPException(status_code=400, detail="Voix non supportée.")
+    # - Si `partie` n'est pas dans TEXTES_APERCU -> lever HTTPException(status_code=400, detail="Partie d'aperçu invalide.")
+    
+    if voix not in VOIX_AUTORISEES :
+        raise HTTPException(status_code=400, detail="Voix non supportée.")
+    if partie not in TEXTES_APERCU:
+        raise HTTPException(status_code=400, detail="Partie d'aperçu invalide.")
 
-    if resultat["succes"]:
-        return FileResponse(resultat["chemin"], media_type="audio/mpeg")
-    return {"erreur": "La génération a échoué", "details": resultat["erreur"]}
+    # TODO 2 : Construire le nom de fichier et son chemin dans le cache
+    # - nom_fichier = f"apercu_{voix}_{partie}.mp3"
+    # - chemin_cache = Path("audio") / "previews" / nom_fichier
+    
+    nom_fichier = f"apercu_{voix}_{partie}.mp3"
+    chemin_cache = Path("audio") / "previews" / nom_fichier
+
+    # TODO 3 : Si le fichier n'existe pas encore sur le disque (`not chemin_cache.exists()`),
+    # appeler `generer_audio_mot(...)` avec :
+    # - texte=TEXTES_APERCU[partie]
+    # - voix=voix
+    # - nom_fichier=nom_fichier
+    # - sous_dossier="previews"
+    # Si `not resultat["succes"]` -> lever HTTPException(status_code=500, detail=...)
+    
+    if not chemin_cache.exists():
+        resultat = generer_audio_mot(
+            texte=TEXTES_APERCU[partie],
+            voix=voix,
+            nom_fichier=nom_fichier,
+            sous_dossier="previews"
+        )
+        if not resultat["succes"] :
+            raise HTTPException(status_code=500, detail= resultat["erreur"])
+    
+    # TODO 4 : Retourner `FileResponse(chemin_cache, media_type="audio/mpeg", headers={"Cache-Control": "public, max-age=86400"})`
+    
+    response = FileResponse(
+    chemin_cache,
+    media_type="audio/mpeg",
+    headers={"Cache-Control" : "public, max-age=86400"}
+    )
+    
+    return response
 
 
 @router.post("/api/generer-lecon/")

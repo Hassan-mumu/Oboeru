@@ -327,4 +327,61 @@ describe("useLessonPlayer", () => {
     });
     expect(result.current.phase).toBe("completed");
   });
+
+  it("ajuste silenceSeconds en direct sans recréer l'audio et applique la nouvelle durée", () => {
+    const lecon = makeLecon();
+    const { result } = renderHook(() => useLessonPlayer(lecon));
+
+    act(() => {
+      result.current.play();
+    });
+    expect(MockAudio.instances).toHaveLength(1);
+
+    // Changement du silence pendant la lecture du mot source (bornage 0..10 vérifié)
+    act(() => {
+      result.current.setSilenceSeconds(15);
+    });
+    expect(result.current.silenceSeconds).toBe(10);
+
+    act(() => {
+      result.current.setSilenceSeconds(1.5);
+    });
+    expect(result.current.silenceSeconds).toBe(1.5);
+    expect(MockAudio.instances).toHaveLength(1);
+
+    // Fin du mot source -> attente de 1500ms (et non plus 3000ms)
+    act(() => {
+      MockAudio.instances[0].onended?.();
+    });
+    expect(result.current.phase).toBe("waiting");
+
+    act(() => {
+      vi.advanceTimersByTime(1000);
+    });
+    expect(result.current.phase).toBe("waiting");
+
+    act(() => {
+      vi.advanceTimersByTime(500);
+    });
+    expect(result.current.phase).toBe("playing_translation");
+  });
+
+  it("enchaîne immédiatement vers la traduction quand silence vaut 0", () => {
+    const leconSansSilence = makeLecon({
+      parametres_audio: { voix: "nova", volume: 80, vitesse: 1, silence: 0 },
+    });
+    const { result } = renderHook(() => useLessonPlayer(leconSansSilence));
+
+    act(() => {
+      result.current.play();
+    });
+    act(() => {
+      MockAudio.instances[0].onended?.();
+    });
+    act(() => {
+      vi.advanceTimersByTime(0);
+    });
+
+    expect(result.current.phase).toBe("playing_translation");
+  });
 });
