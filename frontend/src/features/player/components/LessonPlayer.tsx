@@ -110,6 +110,8 @@ export function LessonPlayer({ lecon, onQuit }: LessonPlayerProps) {
             isTranslationVisible={player.isTranslationVisible}
             hasTranslation={player.hasTranslation}
             totalMots={player.totalMots}
+            waitingTotalMs={player.waitingTotalMs}
+            waitingRemainingMs={player.waitingRemainingMs}
             onSkip={player.skip}
             onRestart={player.restart}
         />

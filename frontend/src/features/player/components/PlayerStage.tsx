@@ -5,6 +5,7 @@ import { CheckCircle2, RotateCcw, SkipForward } from "lucide-react";
 import Button from "@/src/components/ui/Button";
 import { PlayerPhase } from "@/src/features/player/hooks/useLessonPlayer";
 import { PlayerStageProps } from "@/src/types/player";
+import { CountdownTimer } from "@/src/features/player/components/CountdownTimer"
 
 function getPhaseLabel(
   phase: PlayerPhase,
@@ -29,6 +30,8 @@ export function PlayerStage({
     isTranslationVisible,
     hasTranslation,
     totalMots,
+    waitingTotalMs,
+    waitingRemainingMs,
     onSkip,
     onRestart,
 }: PlayerStageProps) {
@@ -92,6 +95,8 @@ export function PlayerStage({
                 <p className="wrap-break-word text-2xl font-semibold text-[#2A5B45] sm:text-3xl">
                     {currentMot.mot_traduction}
                 </p>
+            ) : phase === "waiting" && waitingTotalMs > 0 ? (
+                <CountdownTimer remainingMs={waitingRemainingMs} totalMs={waitingTotalMs} isPlaying={isPlaying} />
             ) : (
                 <div className="flex h-16 w-16 items-center justify-center rounded-full border-2 border-dashed border-slate-200 text-xs font-medium text-slate-400">
                     •••
