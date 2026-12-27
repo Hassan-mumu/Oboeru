@@ -14,6 +14,7 @@ export type PlayerPhase =
 const FALLBACK_SOURCE_MS = 1200;
 const FALLBACK_TRANSLATION_MS = 2000;
 const TRANSITION_NEXT_WORD_MS = 800;
+const COUNTDOWN_TICK_MS = 50;
 
 function normalizeInitialVolume(rawVolume?: number): number {
 
@@ -39,11 +40,17 @@ export function useLessonPlayer(lecon: LeconDetail) {
     const [silenceSeconds, setSilenceSecondsState] = useState(silence >= 0 && silence <= 10 ? silence : 3 )
     const [isMuted, setIsMuted] = useState(false);
 
+    const [waitingTotalMs, setWaitingTotalMs] = useState(0);
+    const [waitingRemainingMs, setWaitingRemainingMs] = useState(0);
+
     const audioRef = useRef<HTMLAudioElement | null>(null);
     const timerRef = useRef<ReturnType <typeof setTimeout> | null>(null);
     const volumeRef = useRef(volume);
     const silenceRef = useRef(silenceSeconds);
     const isMutedRef = useRef(isMuted);
+
+    const intervalRef = useRef<ReturnType <typeof setInterval> | null >(null)
+    const waitingRemainingRef = useRef<number | null>(null)        
 
     const currentMot : MotLecteur | null = mots[currentIndex] ? mots[currentIndex] : null
     const hasTranslation = utiliserTraduction && Boolean(currentMot?.mot_traduction)
@@ -54,6 +61,11 @@ export function useLessonPlayer(lecon: LeconDetail) {
             clearTimeout(timerRef.current);
             timerRef.current = null;
         }
+        if (intervalRef.current !== null){
+            clearInterval(intervalRef.current);
+            intervalRef.current = null
+        }
+
         if (audioRef.current){
             audioRef.current.onended = null;
             audioRef.current.onerror = null;
@@ -64,6 +76,12 @@ export function useLessonPlayer(lecon: LeconDetail) {
       },
       [],
     )
+
+    const resetCountdown = useCallback( ()=> {
+      waitingRemainingRef.current = null;
+      setWaitingTotalMs(0);
+      setWaitingRemainingMs(0)
+    }, [])
 
     useEffect(() => {
         volumeRef.current = volume;
@@ -146,21 +164,46 @@ export function useLessonPlayer(lecon: LeconDetail) {
                         if (!cancelled){schedule(onDone,fallbackMs);}
                     });
                 }
-
-
         };
 
         if (phase === "playing_source"){
-            playAudioFile("source",() => setPhase("waiting"), FALLBACK_SOURCE_MS )
+          playAudioFile("source", () => {
+
+              const totalMs = Math.max(Math.round(silenceRef.current * 1000),0);
+              waitingRemainingRef.current = totalMs;
+              setWaitingTotalMs(totalMs);
+              setWaitingRemainingMs(totalMs);
+              setPhase("waiting");
+          },
+          FALLBACK_SOURCE_MS )
 
         }else if (phase === "waiting"){
-            schedule(() => {
-                if(hasTranslation){setPhase("playing_translation");}
-                else {advanceToNextWord();}
-            }, silenceRef.current * 1000);
-
+            const initialRemaining = waitingRemainingRef.current ?? Math.max(0, Math.round(silenceRef.current * 1000));
+            if (initialRemaining <= 0){
+              schedule(() => {
+                resetCountdown();
+                if (hasTranslation){setPhase("playing_translation");}
+                else{advanceToNextWord();}
+              }, 0);
+            }
+            else {
+              waitingRemainingRef.current = initialRemaining;
+              intervalRef.current = setInterval(() => {
+                if (cancelled){return;}
+                const nextRemaining = Math.max((waitingRemainingRef.current ?? 0) - COUNTDOWN_TICK_MS, 0)
+                waitingRemainingRef.current = nextRemaining;
+                setWaitingRemainingMs(nextRemaining);
+              
+                if(nextRemaining <= 0){
+                  clearMedia();
+                  resetCountdown();
+                  if (hasTranslation){setPhase("playing_translation");}
+                  else{advanceToNextWord()}
+                }
+              }, COUNTDOWN_TICK_MS );
+            } 
         }else if (phase === "playing_translation"){
-            playAudioFile("traduction", ()=> schedule(advanceToNextWord, TRANSITION_NEXT_WORD_MS), FALLBACK_TRANSLATION_MS)
+            playAudioFile("traduction", () => schedule(advanceToNextWord, TRANSITION_NEXT_WORD_MS), FALLBACK_TRANSLATION_MS)
         }
 
         return () => {
@@ -169,6 +212,7 @@ export function useLessonPlayer(lecon: LeconDetail) {
         };
     }, [advanceToNextWord,
         clearMedia,
+        resetCountdown,
         currentMotId,
         hasAudioSource,
         hasAudioTranslation,
@@ -212,12 +256,13 @@ export function useLessonPlayer(lecon: LeconDetail) {
     const skip = useCallback(
       () => {
         if (totalMots === 0 || phase === "completed"){return;}
-        clearMedia()
+        clearMedia();
+        resetCountdown();
         if(phase === "playing_translation"){advanceToNextWord()}
         else if (hasTranslation){setPhase("playing_translation")}
         else{advanceToNextWord()}
       },
-      [totalMots, clearMedia, advanceToNextWord, hasTranslation, phase],
+      [totalMots, clearMedia, resetCountdown, advanceToNextWord, hasTranslation, phase],
     )
 
     const goToIndex = useCallback(
@@ -226,11 +271,12 @@ export function useLessonPlayer(lecon: LeconDetail) {
         if(totalMots === 0){return;}
         index =  Math.max(Math.min(totalMots - 1, index),0);
         clearMedia();
+        resetCountdown();
         setCurrentIndex(index);
         if(isPlaying){setPhase("playing_source");}
         else{setPhase("idle");}
       },
-      [totalMots, clearMedia, isPlaying],
+      [totalMots, resetCountdown, clearMedia, isPlaying],
     )
 
     const next = useCallback(
@@ -255,22 +301,23 @@ export function useLessonPlayer(lecon: LeconDetail) {
       () => {
         if (totalMots === 0){return;}
         clearMedia();
+        resetCountdown();
         setCurrentIndex(0);
         setPhase("playing_source");
         setIsPlaying(true);
         
       },
-      [clearMedia, totalMots],
+      [clearMedia, resetCountdown, totalMots],
     )
 
     const stop = useCallback(
       () => {
         clearMedia();
+        resetCountdown();
         setIsPlaying(false);
         setPhase("idle");
         setCurrentIndex(0);
-      },
-      [clearMedia],
+      },[clearMedia, resetCountdown],
     )
     
     const setVolume = useCallback(
@@ -288,7 +335,6 @@ export function useLessonPlayer(lecon: LeconDetail) {
       },
       [],
     )
-
     return {
         currentMot,
         currentIndex,
@@ -298,6 +344,8 @@ export function useLessonPlayer(lecon: LeconDetail) {
         volume,
         isMuted,
         silenceSeconds,
+        waitingTotalMs,
+        waitingRemainingMs,
         hasTranslation,
         isTranslationVisible: phase === "playing_translation",
         canGoPrevious: currentIndex > 0 || phase === "completed",
@@ -305,5 +353,4 @@ export function useLessonPlayer(lecon: LeconDetail) {
         progressPercent: totalMots > 0 ? ((currentIndex + 1) / totalMots) * 100 : 0,
         play, pause, togglePlayPause, skip, goToIndex, next, previous, restart, stop, setVolume, setSilenceSeconds, toggleMute,
   };
-
 }

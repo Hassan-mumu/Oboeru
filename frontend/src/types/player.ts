@@ -9,6 +9,8 @@ export interface PlayerStageProps {
   isTranslationVisible: boolean;
   hasTranslation: boolean;
   totalMots: number;
+  waitingTotalMs: number;
+  waitingRemainingMs: number;
   onSkip: () => void;
   onRestart: () => void;
 }
@@ -33,4 +35,10 @@ export interface PlayerControlsProps {
   onToggleMute: () => void;
   onToggleFullscreen: () => void;
   
+}
+
+export interface CountdownTimerProps {
+  remainingMs: number;
+  totalMs: number;
+  isPlaying: boolean;
 }

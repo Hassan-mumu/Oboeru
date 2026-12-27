@@ -384,4 +384,158 @@ describe("useLessonPlayer", () => {
 
     expect(result.current.phase).toBe("playing_translation");
   });
+  
+  it("décrémente waitingRemainingMs pendant la phase waiting puis révèle la traduction (US-402)", () => {
+    const lecon = makeLecon(); // silence par défaut = 3s
+    const { result } = renderHook(() => useLessonPlayer(lecon));
+
+    act(() => {
+      result.current.play();
+    });
+    act(() => {
+      MockAudio.instances[0].onended?.();
+    });
+
+    expect(result.current.phase).toBe("waiting");
+    expect(result.current.waitingTotalMs).toBe(3000);
+    expect(result.current.waitingRemainingMs).toBe(3000);
+
+    // Après 1,2 s -> il doit rester exactement 1800 ms
+    act(() => {
+      vi.advanceTimersByTime(1200);
+    });
+    expect(result.current.phase).toBe("waiting");
+    expect(result.current.waitingRemainingMs).toBe(1800);
+    expect(result.current.waitingTotalMs).toBe(3000);
+
+    // Après les 1,8 s restantes -> fin du chrono et passage à la traduction
+    act(() => {
+      vi.advanceTimersByTime(1800);
+    });
+    expect(result.current.phase).toBe("playing_translation");
+    expect(result.current.waitingRemainingMs).toBe(0);
+    expect(result.current.waitingTotalMs).toBe(0);
+  });
+
+  it("fige le chronomètre en pause et reprend exactement là où il s'était arrêté", () => {
+    const lecon = makeLecon();
+    const { result } = renderHook(() => useLessonPlayer(lecon));
+
+    act(() => {
+      result.current.play();
+    });
+    act(() => {
+      MockAudio.instances[0].onended?.();
+    });
+
+    // 1,2 s écoulées -> reste 1800 ms
+    act(() => {
+      vi.advanceTimersByTime(1200);
+    });
+    expect(result.current.waitingRemainingMs).toBe(1800);
+
+    // Pause : même si 5 s passent, le chrono reste figé à 1800 ms
+    act(() => {
+      result.current.pause();
+    });
+    act(() => {
+      vi.advanceTimersByTime(5000);
+    });
+    expect(result.current.isPlaying).toBe(false);
+    expect(result.current.phase).toBe("waiting");
+    expect(result.current.waitingTotalMs).toBe(3000);
+    expect(result.current.waitingRemainingMs).toBe(1800);
+
+    // Reprise : continue de 1800 ms vers 0 sans repartir de 3000 ms
+    act(() => {
+      result.current.play();
+    });
+    act(() => {
+      vi.advanceTimersByTime(1000);
+    });
+    expect(result.current.phase).toBe("waiting");
+    expect(result.current.waitingRemainingMs).toBe(800);
+
+    act(() => {
+      vi.advanceTimersByTime(800);
+    });
+    expect(result.current.phase).toBe("playing_translation");
+    expect(result.current.waitingRemainingMs).toBe(0);
+  });
+
+  it("annule et réinitialise le chronomètre sur skip, navigation et stop", () => {
+    const lecon = makeLecon();
+    const { result } = renderHook(() => useLessonPlayer(lecon));
+
+    // Cas 1 : Skip pendant le décompte
+    act(() => {
+      result.current.play();
+    });
+    act(() => {
+      MockAudio.instances[0].onended?.();
+    });
+    act(() => {
+      vi.advanceTimersByTime(500);
+    });
+    expect(result.current.waitingRemainingMs).toBe(2500);
+
+    act(() => {
+      result.current.skip();
+    });
+    expect(result.current.phase).toBe("playing_translation");
+    expect(result.current.waitingTotalMs).toBe(0);
+    expect(result.current.waitingRemainingMs).toBe(0);
+
+    // Cas 2 : Navigation vers le mot suivant pendant le décompte
+    act(() => {
+      result.current.restart();
+    });
+    act(() => {
+      MockAudio.instances[MockAudio.instances.length - 1].onended?.();
+    });
+    act(() => {
+      vi.advanceTimersByTime(500);
+    });
+    expect(result.current.waitingRemainingMs).toBe(2500);
+
+    act(() => {
+      result.current.next();
+    });
+    expect(result.current.currentIndex).toBe(1);
+    expect(result.current.phase).toBe("playing_source");
+    expect(result.current.waitingTotalMs).toBe(0);
+    expect(result.current.waitingRemainingMs).toBe(0);
+
+    // Cas 3 : Stop coupe tout
+    act(() => {
+      MockAudio.instances[MockAudio.instances.length - 1].onended?.();
+    });
+    act(() => {
+      result.current.stop();
+    });
+    expect(result.current.waitingTotalMs).toBe(0);
+    expect(result.current.waitingRemainingMs).toBe(0);
+  });
+
+  it("laisse waitingTotalMs à 0 et enchaîne directement si silence vaut 0", () => {
+    const leconSansSilence = makeLecon({
+      parametres_audio: { voix: "nova", volume: 80, vitesse: 1, silence: 0 },
+    });
+    const { result } = renderHook(() => useLessonPlayer(leconSansSilence));
+
+    act(() => {
+      result.current.play();
+    });
+    act(() => {
+      MockAudio.instances[0].onended?.();
+    });
+
+    expect(result.current.waitingTotalMs).toBe(0);
+    expect(result.current.waitingRemainingMs).toBe(0);
+
+    act(() => {
+      vi.advanceTimersByTime(0);
+    });
+    expect(result.current.phase).toBe("playing_translation");
+  });
 });
