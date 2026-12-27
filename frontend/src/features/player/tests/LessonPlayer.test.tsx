@@ -320,4 +320,62 @@ describe("LessonPlayer", () => {
     }
   });
 
+  it("bascule le mode aléatoire via le bouton Shuffle et met à jour le mot affiché (US-406)", () => {
+    const randomSpy = vi.spyOn(Math, "random").mockReturnValue(0);
+    try {
+      const motModele = leconMock.mots[0];
+      const lecon3Mots = {
+        ...leconMock,
+        mots: [
+          { ...motModele, mot_id: "mot-1", mot_source: "Neko", mot_traduction: "Chat" },
+          { ...motModele, mot_id: "mot-2", mot_source: "Inu", mot_traduction: "Chien" },
+          { ...motModele, mot_id: "mot-3", mot_source: "Tori", mot_traduction: "Oiseau" },
+        ],
+      };
+
+      render(<LessonPlayer lecon={lecon3Mots} onQuit={vi.fn()} />);
+
+      expect(screen.getByText("Neko")).toBeInTheDocument();
+
+      const shuffleBtn = screen.getByRole("button", {
+        name: "Activer le mode aléatoire",
+      });
+      expect(shuffleBtn).toBeEnabled();
+      expect(shuffleBtn).toHaveAttribute("aria-pressed", "false");
+
+      // Activation -> ["Inu", "Tori", "Neko"]
+      fireEvent.click(shuffleBtn);
+
+      const activeBtn = screen.getByRole("button", {
+        name: "Désactiver le mode aléatoire",
+      });
+      expect(activeBtn).toHaveAttribute("aria-pressed", "true");
+      expect(screen.getByText("Inu")).toBeInTheDocument();
+
+      // Désactivation -> retour sur "Neko"
+      fireEvent.click(activeBtn);
+
+      expect(
+        screen.getByRole("button", { name: "Activer le mode aléatoire" })
+      ).toHaveAttribute("aria-pressed", "false");
+      expect(screen.getByText("Neko")).toBeInTheDocument();
+    } finally {
+      randomSpy.mockRestore();
+    }
+  });
+
+  it("désactive le bouton Shuffle lorsque la leçon contient un seul mot", () => {
+    const lecon1Mot = {
+      ...leconMock,
+      mots: [leconMock.mots[0]],
+    };
+
+    render(<LessonPlayer lecon={lecon1Mot} onQuit={vi.fn()} />);
+
+    const shuffleBtn = screen.getByRole("button", {
+      name: "Activer le mode aléatoire",
+    });
+    expect(shuffleBtn).toBeDisabled();
+  });
+
 });

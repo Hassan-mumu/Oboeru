@@ -18,7 +18,7 @@ export function LessonPlayer({ lecon, onQuit }: LessonPlayerProps) {
   const player = useLessonPlayer(lecon);
   const containerRef = useRef<HTMLDivElement | null>(null);
   const [isFullscreen, setIsFullscreen] = useState(false);
-
+  
   useEffect(()=> {
     function handleFullscreenChange() {
         setIsFullscreen(document.fullscreenElement === containerRef.current) 
