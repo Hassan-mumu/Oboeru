@@ -222,4 +222,102 @@ describe("LessonPlayer", () => {
     ).not.toBeInTheDocument();
   });
 
+  it("affiche le chronomètre pendant le silence, le fige à la pause puis révèle la traduction (US-402)", () => {
+    vi.useFakeTimers();
+    try {
+      const leconChrono = {
+        ...leconMock,
+        parametres_audio: { ...leconMock.parametres_audio, silence: 3 },
+        mots: [
+          {
+            ...leconMock.mots[0],
+            mot_source: "Neko",
+            mot_traduction: "Chat",
+            a_audio_source: false,
+            a_audio_traduction: false,
+          },
+        ],
+      };
+
+      render(<LessonPlayer lecon={leconChrono} onQuit={vi.fn()} />);
+
+      // Démarrage via Espace -> phase playing_source (pas encore de chrono)
+      fireEvent.keyDown(window, { code: "Space", key: " " });
+      expect(screen.queryByRole("timer")).not.toBeInTheDocument();
+
+      // Fin du mot source (FALLBACK_SOURCE_MS = 1200 ms) -> apparition du chrono à 3s
+      act(() => {
+        vi.advanceTimersByTime(1200);
+      });
+      expect(
+        screen.getByRole("timer", { name: "Temps restant : 3 secondes" })
+      ).toBeInTheDocument();
+
+      // Après 1,1 s -> il reste 1900 ms, donc "2" affiché
+      act(() => {
+        vi.advanceTimersByTime(1100);
+      });
+      expect(
+        screen.getByRole("timer", { name: "Temps restant : 2 secondes" })
+      ).toBeInTheDocument();
+
+      // Pause via Espace -> le chrono se fige sur 2 secondes (en pause)
+      fireEvent.keyDown(window, { code: "Space", key: " " });
+      act(() => {
+        vi.advanceTimersByTime(5000);
+      });
+      expect(
+        screen.getByRole("timer", {
+          name: "Temps restant : 2 secondes (en pause)",
+        })
+      ).toBeInTheDocument();
+
+      // Reprise via Espace + fin des 1900 ms restantes -> le chrono disparaît et la traduction s'affiche
+      fireEvent.keyDown(window, { code: "Space", key: " " });
+      act(() => {
+        vi.advanceTimersByTime(1900);
+      });
+      expect(screen.queryByRole("timer")).not.toBeInTheDocument();
+      expect(screen.getByText("Chat")).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("n'affiche jamais de chronomètre quand le silence est configuré à 0 seconde", () => {
+    vi.useFakeTimers();
+    try {
+      const leconSansSilence = {
+        ...leconMock,
+        parametres_audio: { ...leconMock.parametres_audio, silence: 0 },
+        mots: [
+          {
+            ...leconMock.mots[0],
+            mot_source: "Inu",
+            mot_traduction: "Chien",
+            a_audio_source: false,
+            a_audio_traduction: false,
+          },
+        ],
+      };
+
+      render(<LessonPlayer lecon={leconSansSilence} onQuit={vi.fn()} />);
+
+      fireEvent.keyDown(window, { code: "Space", key: " " });
+      act(() => {
+        vi.advanceTimersByTime(1200);
+      });
+
+      expect(screen.queryByRole("timer")).not.toBeInTheDocument();
+
+      act(() => {
+        vi.advanceTimersByTime(0);
+      });
+      expect(screen.queryByRole("timer")).not.toBeInTheDocument();
+      expect(screen.getByText("Chien")).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
 });
