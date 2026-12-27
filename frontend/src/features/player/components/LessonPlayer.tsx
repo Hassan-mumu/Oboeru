@@ -127,6 +127,7 @@ export function LessonPlayer({ lecon, onQuit }: LessonPlayerProps) {
             canGoNext={player.canGoNext}
             progressPercent={player.progressPercent}
             isFullscreen={isFullscreen}
+            isShuffled={player.isShuffled}
             onTogglePlayPause={player.togglePlayPause}
             onPrevious={player.previous}
             onNext={player.next}
@@ -135,6 +136,7 @@ export function LessonPlayer({ lecon, onQuit }: LessonPlayerProps) {
             onSilenceChange={player.setSilenceSeconds}
             onToggleMute={player.toggleMute}
             onToggleFullscreen={toggleFullscreen}
+            onToggleShuffle={player.toggleShuffle}
         />
       </div>
     </div>

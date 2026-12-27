@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { LeconDetail, MotLecteur } from "@/src/types/lecons";
 import { getMotAudioUrl } from "@/src/api/lecons";
+import { shuffleArray } from "@/src/utils/shuffle"
 
 export type PlayerPhase =
   | "idle"
@@ -24,8 +25,13 @@ function normalizeInitialVolume(rawVolume?: number): number {
   return Math.min(Math.max(rawVolume,0),1) 
 }
 
+
 export function useLessonPlayer(lecon: LeconDetail) {
-    const mots = lecon.mots;
+
+    const [isShuffled, setIsShuffled] = useState(false);
+    const [shuffledMot, setShuffledMot] = useState<MotLecteur[]>([]);
+
+    const mots = isShuffled ? shuffledMot :  lecon.mots
     const totalMots = mots.length;
 
     const silence = lecon.parametres_audio.silence ?? 3;
@@ -82,6 +88,29 @@ export function useLessonPlayer(lecon: LeconDetail) {
       setWaitingTotalMs(0);
       setWaitingRemainingMs(0)
     }, [])
+
+
+    const toggleShuffle = useCallback(
+      () => {
+        if(lecon.mots.length <= 1){return;}
+        clearMedia()
+        resetCountdown()
+        if (!isShuffled){
+          const nextShuffledMot = shuffleArray(lecon.mots);
+          setShuffledMot(nextShuffledMot);
+          setIsShuffled(true);
+        } 
+        else {
+          setIsShuffled(false);
+          setShuffledMot([])
+        }
+        setCurrentIndex(0)
+        if(isPlaying){setPhase("playing_source")}
+        else{setPhase("idle")}
+      },
+      [clearMedia, resetCountdown, isShuffled, lecon.mots, isPlaying],
+    )
+    
 
     useEffect(() => {
         volumeRef.current = volume;
@@ -213,6 +242,7 @@ export function useLessonPlayer(lecon: LeconDetail) {
     }, [advanceToNextWord,
         clearMedia,
         resetCountdown,
+        mots,
         currentMotId,
         hasAudioSource,
         hasAudioTranslation,
@@ -305,9 +335,9 @@ export function useLessonPlayer(lecon: LeconDetail) {
         setCurrentIndex(0);
         setPhase("playing_source");
         setIsPlaying(true);
-        
+        if (isShuffled){setShuffledMot(shuffleArray(lecon.mots))}
       },
-      [clearMedia, resetCountdown, totalMots],
+      [clearMedia,isShuffled, lecon.mots, resetCountdown, totalMots],
     )
 
     const stop = useCallback(
@@ -347,10 +377,11 @@ export function useLessonPlayer(lecon: LeconDetail) {
         waitingTotalMs,
         waitingRemainingMs,
         hasTranslation,
+        isShuffled,
         isTranslationVisible: phase === "playing_translation",
         canGoPrevious: currentIndex > 0 || phase === "completed",
         canGoNext: currentIndex < totalMots - 1,
         progressPercent: totalMots > 0 ? ((currentIndex + 1) / totalMots) * 100 : 0,
-        play, pause, togglePlayPause, skip, goToIndex, next, previous, restart, stop, setVolume, setSilenceSeconds, toggleMute,
+        play, pause, togglePlayPause, skip, goToIndex, next, previous, restart, stop, setVolume, setSilenceSeconds, toggleMute, toggleShuffle
   };
 }
