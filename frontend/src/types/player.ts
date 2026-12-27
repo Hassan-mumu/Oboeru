@@ -1,5 +1,11 @@
 import { MotLecteur } from "@/src/types/lecons";
-import { PlayerPhase } from "@/src/features/player/hooks/useLessonPlayer";
+
+export type PlayerPhase =
+  | "idle"
+  | "playing_source"
+  | "waiting"
+  | "playing_translation"
+  | "completed";
 
 
 export interface PlayerStageProps {

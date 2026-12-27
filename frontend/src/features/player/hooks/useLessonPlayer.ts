@@ -4,13 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { LeconDetail, MotLecteur } from "@/src/types/lecons";
 import { getMotAudioUrl } from "@/src/api/lecons";
 import { shuffleArray } from "@/src/utils/shuffle"
-
-export type PlayerPhase =
-  | "idle"
-  | "playing_source"
-  | "waiting"
-  | "playing_translation"
-  | "completed";
+import {PlayerPhase} from "@/src/types/player"
 
 const FALLBACK_SOURCE_MS = 1200;
 const FALLBACK_TRANSLATION_MS = 2000;
@@ -30,6 +24,8 @@ export function useLessonPlayer(lecon: LeconDetail) {
 
     const [isShuffled, setIsShuffled] = useState(false);
     const [shuffledMot, setShuffledMot] = useState<MotLecteur[]>([]);
+
+    const [isReversed, setIsReversed] = useState(false);
 
     const mots = isShuffled ? shuffledMot :  lecon.mots
     const totalMots = mots.length;
@@ -55,11 +51,14 @@ export function useLessonPlayer(lecon: LeconDetail) {
     const silenceRef = useRef(silenceSeconds);
     const isMutedRef = useRef(isMuted);
 
-    const intervalRef = useRef<ReturnType <typeof setInterval> | null >(null)
-    const waitingRemainingRef = useRef<number | null>(null)        
+    const intervalRef = useRef<ReturnType <typeof setInterval> | null >(null);
+    const waitingRemainingRef = useRef<number | null>(null);
 
-    const currentMot : MotLecteur | null = mots[currentIndex] ? mots[currentIndex] : null
-    const hasTranslation = utiliserTraduction && Boolean(currentMot?.mot_traduction)
+    const currentMot : MotLecteur | null = mots[currentIndex] ? mots[currentIndex] : null;
+    const hasTranslation = utiliserTraduction && Boolean(currentMot?.mot_traduction);
+
+    const canReverse = utiliserTraduction && lecon.mots.some((m) => Boolean(m.mot_traduction?.trim()) );
+    const effectiveReversed = hasTranslation && isReversed;
 
     const clearMedia = useCallback(
       () => {
@@ -110,6 +109,17 @@ export function useLessonPlayer(lecon: LeconDetail) {
       },
       [clearMedia, resetCountdown, isShuffled, lecon.mots, isPlaying],
     )
+
+    const toggleReverse = useCallback( () => {
+
+        if (!canReverse){return;}
+        clearMedia();
+        resetCountdown();
+        setIsReversed((prev)=>(!prev))
+        if(isPlaying){setPhase("playing_source");}
+        else if(phase !== "completed"){setPhase("idle");}
+
+    }, [canReverse, isPlaying, clearMedia, phase, resetCountdown])
     
 
     useEffect(() => {
@@ -156,6 +166,9 @@ export function useLessonPlayer(lecon: LeconDetail) {
 
         if ( !isPlaying || !currentMotId || phase === "idle" || phase === "completed"){ return clearMedia}
 
+        const firstAudioType = effectiveReversed ? "traduction" : "source"
+        const secondAudioType = !effectiveReversed ? "traduction" : "source"
+
         let cancelled = false;
 
         const schedule = (fn: () => void, delayMs: number) => {
@@ -196,7 +209,7 @@ export function useLessonPlayer(lecon: LeconDetail) {
         };
 
         if (phase === "playing_source"){
-          playAudioFile("source", () => {
+          playAudioFile(firstAudioType, () => {
 
               const totalMs = Math.max(Math.round(silenceRef.current * 1000),0);
               waitingRemainingRef.current = totalMs;
@@ -232,7 +245,7 @@ export function useLessonPlayer(lecon: LeconDetail) {
               }, COUNTDOWN_TICK_MS );
             } 
         }else if (phase === "playing_translation"){
-            playAudioFile("traduction", () => schedule(advanceToNextWord, TRANSITION_NEXT_WORD_MS), FALLBACK_TRANSLATION_MS)
+            playAudioFile(secondAudioType, () => schedule(advanceToNextWord, TRANSITION_NEXT_WORD_MS), FALLBACK_TRANSLATION_MS)
         }
 
         return () => {
@@ -251,7 +264,8 @@ export function useLessonPlayer(lecon: LeconDetail) {
         phase,
         playbackRate,
         isPlaying,
-        currentIndex
+        currentIndex,
+        effectiveReversed,
     ]);
 
     const play = useCallback(
@@ -378,10 +392,12 @@ export function useLessonPlayer(lecon: LeconDetail) {
         waitingRemainingMs,
         hasTranslation,
         isShuffled,
+        isReversed,
         isTranslationVisible: phase === "playing_translation",
         canGoPrevious: currentIndex > 0 || phase === "completed",
         canGoNext: currentIndex < totalMots - 1,
+        canReverse,
         progressPercent: totalMots > 0 ? ((currentIndex + 1) / totalMots) * 100 : 0,
-        play, pause, togglePlayPause, skip, goToIndex, next, previous, restart, stop, setVolume, setSilenceSeconds, toggleMute, toggleShuffle
+        play, pause, togglePlayPause, skip, goToIndex, next, previous, restart, stop, setVolume, setSilenceSeconds, toggleMute, toggleShuffle, toggleReverse
   };
 }

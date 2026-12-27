@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { CheckCircle2, RotateCcw, SkipForward } from "lucide-react";
 import Button from "@/src/components/ui/Button";
-import { PlayerPhase } from "@/src/features/player/hooks/useLessonPlayer";
+import { PlayerPhase } from "@/src/types/player";
 import { PlayerStageProps } from "@/src/types/player";
 import { CountdownTimer } from "@/src/features/player/components/CountdownTimer"
 
