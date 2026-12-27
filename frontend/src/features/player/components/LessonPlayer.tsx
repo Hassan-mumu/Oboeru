@@ -101,13 +101,18 @@ export function LessonPlayer({ lecon, onQuit }: LessonPlayerProps) {
       {/* Conteneur principal du lecteur (ciblé par le plein écran) */}
       <div
         ref={containerRef}
-        className="flex flex-col overflow-hidden rounded-2xl border border-slate-300 bg-white shadow-lg"
+        className={`group relative flex w-full flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-lg ${
+          isFullscreen
+            ? "h-screen rounded-none border-none"
+            : "h-[calc(100dvh-14.5rem)] min-h-115 max-h-190z"
+        }`}
       >
         <PlayerStage    
             currentMot={player.currentMot}
             phase={player.phase}
             isPlaying={player.isPlaying}
             isTranslationVisible={player.isTranslationVisible}
+            isReversed={player.isReversed}
             hasTranslation={player.hasTranslation}
             totalMots={player.totalMots}
             waitingTotalMs={player.waitingTotalMs}
@@ -125,9 +130,11 @@ export function LessonPlayer({ lecon, onQuit }: LessonPlayerProps) {
             isMuted={player.isMuted}
             canGoPrevious={player.canGoPrevious}
             canGoNext={player.canGoNext}
+            canReverse={player.canReverse}
             progressPercent={player.progressPercent}
             isFullscreen={isFullscreen}
             isShuffled={player.isShuffled}
+            isReversed={player.isReversed}
             onTogglePlayPause={player.togglePlayPause}
             onPrevious={player.previous}
             onNext={player.next}
@@ -137,6 +144,7 @@ export function LessonPlayer({ lecon, onQuit }: LessonPlayerProps) {
             onToggleMute={player.toggleMute}
             onToggleFullscreen={toggleFullscreen}
             onToggleShuffle={player.toggleShuffle}
+            onToggleReverse={player.toggleReverse}
         />
       </div>
     </div>

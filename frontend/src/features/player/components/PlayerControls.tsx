@@ -1,20 +1,20 @@
 "use client";
-import {useState} from "react"
 
+import { useState } from "react";
 import {
+  ArrowLeftRight,
   Maximize,
   Minimize,
   Pause,
   Play,
   Settings,
+  Shuffle,
   SkipBack,
   SkipForward,
   Volume2,
   VolumeX,
   X,
-  Shuffle,
 } from "lucide-react";
-
 import { PlayerControlsProps } from "@/src/types/player";
 
 export function PlayerControls({
@@ -25,9 +25,11 @@ export function PlayerControls({
   isMuted,
   canGoPrevious,
   canGoNext,
+  canReverse,
   progressPercent,
   isFullscreen,
   isShuffled,
+  isReversed,
   silenceSeconds,
   onTogglePlayPause,
   onPrevious,
@@ -38,32 +40,30 @@ export function PlayerControls({
   onToggleMute,
   onToggleFullscreen,
   onToggleShuffle,
+  onToggleReverse,
 }: PlayerControlsProps) {
-
   const displayedMotNumber = totalMots === 0 ? 0 : currentIndex + 1;
   const effectiveVolume = isMuted ? 0 : volume;
   const isEffectivelyMuted = isMuted || volume === 0;
-  const maxWordIndex = Math.max(0, totalMots - 1)
+  const maxWordIndex = Math.max(0, totalMots - 1);
 
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
 
-  function handleSeekChange(e:React.ChangeEvent<HTMLInputElement>){
-    const newIndex = Number(e.target.value);
-    onGoToIndex(newIndex);
+  function handleSeekChange(e: React.ChangeEvent<HTMLInputElement>) {
+    onGoToIndex(Number(e.target.value));
   }
 
   function handleVolumeInputChange(e: React.ChangeEvent<HTMLInputElement>) {
-    const newVolume = Number(e.target.value);
-    onVolumeChange(newVolume);
+    onVolumeChange(Number(e.target.value));
   }
 
-  function handleSilenceInputChange(e: React.ChangeEvent<HTMLInputElement>){
+  function handleSilenceInputChange(e: React.ChangeEvent<HTMLInputElement>) {
     onSilenceChange(Number(e.target.value));
   }
 
   return (
     <div className="relative bg-linear-to-t from-neutral-950 via-neutral-900 to-neutral-800/95 px-4 pt-3 pb-4 text-white sm:px-6">
-      {/* Barre de progression interactive */}
+      {/* Popover Réglages en direct */}
       {isSettingsOpen && (
         <div
           role="dialog"
@@ -90,7 +90,7 @@ export function PlayerControls({
                 Temps de silence
               </label>
               <span className="font-semibold text-emerald-400">
-                {/* TODO C1 : afficher `${silenceSeconds} sec` */ `${silenceSeconds} sec`}
+                {`${silenceSeconds} sec`}
               </span>
             </div>
 
@@ -100,8 +100,8 @@ export function PlayerControls({
               min={0}
               max={10}
               step={0.5}
-              value={/* TODO C2 : silenceSeconds */ silenceSeconds}
-              onChange={/* TODO C3 : handleSilenceInputChange */ handleSilenceInputChange}
+              value={silenceSeconds}
+              onChange={handleSilenceInputChange}
               aria-label="Temps de silence en secondes"
               className="h-1.5 w-full cursor-pointer accent-emerald-400"
             />
@@ -112,14 +112,34 @@ export function PlayerControls({
           </div>
         </div>
       )}
+
+      {/* Barre de progression segmentée */}
       <div className="mb-3 flex items-center gap-3">
-        <div className="relative flex flex-1 items-center">
-          <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/20">
-            <div
-              className="h-full rounded-full bg-white transition-all duration-300"
-              style={{ width: `${progressPercent }%` }}
-            />
-          </div>
+        <div className="relative flex flex-1 items-center py-1">
+          {totalMots > 1 && totalMots <= 40 ? (
+            <div className="flex h-1.5 w-full items-center gap-1">
+              {Array.from({ length: totalMots }, (_, idx) => (
+                <div
+                  key={idx}
+                  className={`h-full flex-1 rounded-full transition-colors duration-200 ${
+                    idx < currentIndex
+                      ? "bg-white/80"
+                      : idx === currentIndex
+                        ? "bg-emerald-400"
+                        : "bg-white/20"
+                  }`}
+                />
+              ))}
+            </div>
+          ) : (
+            <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/20">
+              <div
+                className="h-full rounded-full bg-white transition-all duration-300"
+                style={{ width: `${progressPercent}%` }}
+              />
+            </div>
+          )}
+
           <input
             type="range"
             min={0}
@@ -134,14 +154,43 @@ export function PlayerControls({
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-1 sm:gap-2">
+      {/* Contrôles : 3 colonnes sur desktop pour centrer Play/Pause */}
+      <div className="grid grid-cols-1 items-center gap-3 sm:grid-cols-3">
+        {/* Gauche : compteur */}
+        <div className="order-2 text-center text-xs font-medium tracking-wide text-white/90 sm:order-1 sm:text-left sm:text-sm">
+          Mot {displayedMotNumber}/{totalMots}
+        </div>
+
+        {/* Centre : lecture + modes */}
+        <div className="order-1 flex items-center justify-center gap-1 sm:order-2 sm:gap-2">
+          <button
+            type="button"
+            onClick={onToggleShuffle}
+            disabled={totalMots <= 1}
+            aria-pressed={isShuffled}
+            aria-label={
+              isShuffled
+                ? "Désactiver le mode aléatoire"
+                : "Activer le mode aléatoire"
+            }
+            title={
+              isShuffled
+                ? "Mode aléatoire activé"
+                : "Activer le mode aléatoire"
+            }
+            className={`flex h-9 w-9 items-center justify-center rounded-full transition hover:bg-white/15 disabled:cursor-not-allowed disabled:opacity-40 ${
+              isShuffled ? "bg-white/20 text-emerald-400" : "text-white"
+            }`}
+          >
+            <Shuffle className="h-4 w-4" aria-hidden="true" />
+          </button>
+
           <button
             type="button"
             onClick={onPrevious}
             disabled={!canGoPrevious}
             aria-label="Mot précédent"
-            title="Mot précédent"
+            title="Mot précédent (Flèche gauche)"
             className="flex h-9 w-9 items-center justify-center rounded-full text-white transition hover:bg-white/15 disabled:cursor-not-allowed disabled:opacity-40"
           >
             <SkipBack className="h-5 w-5" aria-hidden="true" />
@@ -151,17 +200,15 @@ export function PlayerControls({
             type="button"
             onClick={onTogglePlayPause}
             disabled={totalMots === 0}
-            aria-label={isPlaying ? "Mettre en pause" : "Lancer la lecture" }
-            title={isPlaying ? "Pause" : "Lecture"}
+            aria-label={isPlaying ? "Mettre en pause" : "Lancer la lecture"}
+            title={isPlaying ? "Pause (Espace)" : "Lecture (Espace)"}
             className="flex h-10 w-10 items-center justify-center rounded-full bg-white text-neutral-900 shadow transition hover:bg-slate-200 disabled:cursor-not-allowed disabled:opacity-40"
           >
-            {
-                isPlaying ? (
-                    <Pause className="h-5 w-5" aria-hidden="true" />
-                ) : (
-                    <Play className="h-5 w-5 translate-x-0.5" aria-hidden="true" />   
-                )
-            }
+            {isPlaying ? (
+              <Pause className="h-5 w-5" aria-hidden="true" />
+            ) : (
+              <Play className="h-5 w-5 translate-x-0.5" aria-hidden="true" />
+            )}
           </button>
 
           <button
@@ -169,47 +216,52 @@ export function PlayerControls({
             onClick={onNext}
             disabled={!canGoNext}
             aria-label="Mot suivant"
-            title="Mot suivant"
+            title="Mot suivant (Flèche droite)"
             className="flex h-9 w-9 items-center justify-center rounded-full text-white transition hover:bg-white/15 disabled:cursor-not-allowed disabled:opacity-40"
           >
             <SkipForward className="h-5 w-5" aria-hidden="true" />
           </button>
+
           <button
             type="button"
-            onClick={onToggleShuffle}
-            disabled={totalMots <= 1}
-            aria-pressed={isShuffled}
-            aria-label={isShuffled ? "Désactiver le mode aléatoire" : "Activer le mode aléatoire"}
-            title={isShuffled ? "Mode aléatoire activé" : "Activer le mode aléatoire"}
+            onClick={onToggleReverse}
+            disabled={!canReverse}
+            aria-pressed={isReversed}
+            aria-label={
+              isReversed
+                ? "Revenir au sens normal"
+                : "Inverser le sens de révision"
+            }
+            title={
+              isReversed
+                ? "Sens inversé : Traduction → Mot source"
+                : "Inverser le sens (Traduction → Mot source)"
+            }
             className={`flex h-9 w-9 items-center justify-center rounded-full transition hover:bg-white/15 disabled:cursor-not-allowed disabled:opacity-40 ${
-              isShuffled ? "bg-white/20 text-emerald-400" : "text-white"
+              isReversed ? "bg-white/20 text-emerald-400" : "text-white"
             }`}
           >
-            <Shuffle className="h-4 w-4" aria-hidden="true" />
+            <ArrowLeftRight className="h-4 w-4" aria-hidden="true" />
           </button>
-
         </div>
 
-        <div className="text-xs font-medium tracking-wide text-white/90 sm:text-sm">
-          Mot {displayedMotNumber}/{totalMots}
-        </div>
-
-        <div className="flex items-center gap-2 sm:gap-3">
+        {/* Droite : volume + réglages + plein écran */}
+        <div className="order-3 flex items-center justify-center gap-2 sm:justify-end sm:gap-3">
           <div className="flex items-center gap-2">
             <button
               type="button"
               onClick={onToggleMute}
-              aria-label={isEffectivelyMuted ? "Réactiver le son" : "Couper le son" }
+              aria-label={
+                isEffectivelyMuted ? "Réactiver le son" : "Couper le son"
+              }
               className="flex h-8 w-8 items-center justify-center rounded-full text-white transition hover:bg-white/15"
             >
-              {
-                  isEffectivelyMuted ? (
-                      <VolumeX className="h-5 w-5" aria-hidden="true" />
-                  ) : (
-                      <Volume2 className="h-5 w-5" aria-hidden="true" />
-                  )
-              }
-          </button>
+              {isEffectivelyMuted ? (
+                <VolumeX className="h-5 w-5" aria-hidden="true" />
+              ) : (
+                <Volume2 className="h-5 w-5" aria-hidden="true" />
+              )}
+            </button>
 
             <input
               type="range"
@@ -239,16 +291,16 @@ export function PlayerControls({
           <button
             type="button"
             onClick={onToggleFullscreen}
-            aria-label={isFullscreen ? "Quitter le plein écran" : "Passer en plein écran" }
+            aria-label={
+              isFullscreen ? "Quitter le plein écran" : "Passer en plein écran"
+            }
             className="flex h-8 w-8 items-center justify-center rounded-full text-white transition hover:bg-white/15"
           >
-            {
-                isFullscreen ? (
-                    <Minimize className="h-4 w-4" aria-hidden="true" />
-                ) : (
-                    <Maximize className="h-4 w-4" aria-hidden="true" />
-                )
-            }
+            {isFullscreen ? (
+              <Minimize className="h-4 w-4" aria-hidden="true" />
+            ) : (
+              <Maximize className="h-4 w-4" aria-hidden="true" />
+            )}
           </button>
         </div>
       </div>

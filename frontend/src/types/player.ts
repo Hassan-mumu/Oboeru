@@ -1,5 +1,11 @@
 import { MotLecteur } from "@/src/types/lecons";
-import { PlayerPhase } from "@/src/features/player/hooks/useLessonPlayer";
+
+export type PlayerPhase =
+  | "idle"
+  | "playing_source"
+  | "waiting"
+  | "playing_translation"
+  | "completed";
 
 
 export interface PlayerStageProps {
@@ -7,6 +13,7 @@ export interface PlayerStageProps {
   phase: PlayerPhase;
   isPlaying: boolean;
   isTranslationVisible: boolean;
+  isReversed: boolean;
   hasTranslation: boolean;
   totalMots: number;
   waitingTotalMs: number;
@@ -24,9 +31,11 @@ export interface PlayerControlsProps {
   silenceSeconds: number;  
   canGoPrevious: boolean;
   canGoNext: boolean;
+  canReverse: boolean;
   progressPercent: number;
   isFullscreen: boolean;
   isShuffled: boolean;
+  isReversed: boolean;
   onTogglePlayPause: () => void;
   onPrevious: () => void;
   onNext: () => void;
@@ -36,6 +45,7 @@ export interface PlayerControlsProps {
   onToggleMute: () => void;
   onToggleFullscreen: () => void;
   onToggleShuffle: () => void;
+  onToggleReverse: () => void;
   
 }
 

@@ -665,4 +665,150 @@ describe("useLessonPlayer", () => {
     expect(result.current.isShuffled).toBe(false);
     expect(result.current.currentIndex).toBe(0);
   });
+
+  it("joue la traduction d'abord puis le mot source lorsque le mode inversé est actif (US-407)", () => {
+    const { result } = renderHook(() => useLessonPlayer(makeLecon()));
+
+    expect(result.current.isReversed).toBe(false);
+    expect(result.current.canReverse).toBe(true);
+
+    act(() => {
+      result.current.toggleReverse();
+    });
+    expect(result.current.isReversed).toBe(true);
+
+    // Phase 1 -> doit jouer audio/traduction
+    act(() => {
+      result.current.play();
+    });
+    expect(MockAudio.instances).toHaveLength(1);
+    expect(MockAudio.instances[0].src).toMatch(
+      /\/api\/lecons\/lecon-1\/mots\/mot-1\/audio\/traduction$/
+    );
+
+    // Fin piste 1 + silence (3s) -> Phase 2 -> doit jouer audio/source
+    act(() => {
+      MockAudio.instances[0].onended?.();
+    });
+    act(() => {
+      vi.advanceTimersByTime(3000);
+    });
+    expect(result.current.phase).toBe("playing_translation");
+    expect(MockAudio.instances).toHaveLength(2);
+    expect(MockAudio.instances[1].src).toMatch(
+      /\/api\/lecons\/lecon-1\/mots\/mot-1\/audio\/source$/
+    );
+  });
+
+  it("conserve le mot courant et nettoie le chronomètre lors d'une bascule en cours de lecture", () => {
+    const { result } = renderHook(() => useLessonPlayer(makeLecon()));
+
+    act(() => {
+      result.current.next();
+    });
+    act(() => {
+      result.current.play();
+    });
+    act(() => {
+      MockAudio.instances[0].onended?.();
+    });
+    act(() => {
+      vi.advanceTimersByTime(500);
+    });
+    expect(result.current.currentIndex).toBe(1);
+    expect(result.current.phase).toBe("waiting");
+    expect(result.current.waitingRemainingMs).toBeGreaterThan(0);
+
+    // Inversion en plein chrono -> reste sur l'indice 1, reset chrono, joue audio/traduction de mot-2
+    act(() => {
+      result.current.toggleReverse();
+    });
+    expect(result.current.isReversed).toBe(true);
+    expect(result.current.currentIndex).toBe(1);
+    expect(result.current.phase).toBe("playing_source");
+    expect(result.current.waitingTotalMs).toBe(0);
+    expect(result.current.waitingRemainingMs).toBe(0);
+    expect(MockAudio.instances[MockAudio.instances.length - 1].src).toMatch(
+      /\/api\/lecons\/lecon-1\/mots\/mot-2\/audio\/traduction$/
+    );
+  });
+
+  it("conserve le mode inversé lors d'un shuffle, d'une navigation et d'un restart", () => {
+    const { result } = renderHook(() => useLessonPlayer(makeLecon()));
+
+    act(() => {
+      result.current.toggleReverse();
+    });
+    act(() => {
+      result.current.toggleShuffle();
+    });
+    expect(result.current.isReversed).toBe(true);
+
+    act(() => {
+      result.current.next();
+    });
+    expect(result.current.isReversed).toBe(true);
+
+    act(() => {
+      result.current.restart();
+    });
+    expect(result.current.isReversed).toBe(true);
+  });
+
+  it("désactive l'inversion si aucune traduction n'est disponible et gère les mots isolés sans traduction", () => {
+    // Cas 1 : utiliser_traduction = false
+    const leconSansTradConfig = makeLecon({
+      parametres_sortie: { utiliser_traduction: false },
+    });
+    const { result: res1 } = renderHook(() =>
+      useLessonPlayer(leconSansTradConfig)
+    );
+    expect(res1.current.canReverse).toBe(false);
+    act(() => {
+      res1.current.toggleReverse();
+    });
+    expect(res1.current.isReversed).toBe(false);
+
+    // Cas 2 : tous les mots ont mot_traduction = null
+    const base = makeLecon();
+    const leconSansTradMots = makeLecon({
+      mots: [
+        {
+          ...base.mots[0],
+          mot_traduction: null,
+          a_audio_traduction: false,
+        },
+      ],
+    });
+    const { result: res2 } = renderHook(() =>
+      useLessonPlayer(leconSansTradMots)
+    );
+    expect(res2.current.canReverse).toBe(false);
+
+    // Cas 3 : leçon mixte (mot 1 sans traduction, mot 2 avec traduction)
+    const leconMixte = makeLecon({
+      mots: [
+        {
+          ...base.mots[0],
+          mot_id: "mot-sans-trad",
+          mot_traduction: null,
+          a_audio_traduction: false,
+        },
+        base.mots[1],
+      ],
+    });
+    const { result: res3 } = renderHook(() => useLessonPlayer(leconMixte));
+    expect(res3.current.canReverse).toBe(true);
+
+    act(() => {
+      res3.current.toggleReverse();
+    });
+    act(() => {
+      res3.current.play();
+    });
+    // Sur le mot 1 sans traduction, doit jouer l'audio source malgré isReversed = true
+    expect(MockAudio.instances[0].src).toMatch(
+      /\/api\/lecons\/lecon-1\/mots\/mot-sans-trad\/audio\/source$/
+    );
+  });
 });
