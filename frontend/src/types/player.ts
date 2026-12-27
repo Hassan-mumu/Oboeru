@@ -26,6 +26,7 @@ export interface PlayerControlsProps {
   canGoNext: boolean;
   progressPercent: number;
   isFullscreen: boolean;
+  isShuffled: boolean;
   onTogglePlayPause: () => void;
   onPrevious: () => void;
   onNext: () => void;
@@ -34,6 +35,7 @@ export interface PlayerControlsProps {
   onSilenceChange: (seconds: number) => void;
   onToggleMute: () => void;
   onToggleFullscreen: () => void;
+  onToggleShuffle: () => void;
   
 }
 

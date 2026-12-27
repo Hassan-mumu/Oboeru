@@ -12,7 +12,9 @@ import {
   Volume2,
   VolumeX,
   X,
+  Shuffle,
 } from "lucide-react";
+
 import { PlayerControlsProps } from "@/src/types/player";
 
 export function PlayerControls({
@@ -25,6 +27,7 @@ export function PlayerControls({
   canGoNext,
   progressPercent,
   isFullscreen,
+  isShuffled,
   silenceSeconds,
   onTogglePlayPause,
   onPrevious,
@@ -34,6 +37,7 @@ export function PlayerControls({
   onSilenceChange,
   onToggleMute,
   onToggleFullscreen,
+  onToggleShuffle,
 }: PlayerControlsProps) {
 
   const displayedMotNumber = totalMots === 0 ? 0 : currentIndex + 1;
@@ -137,7 +141,7 @@ export function PlayerControls({
             onClick={onPrevious}
             disabled={!canGoPrevious}
             aria-label="Mot précédent"
-            title="Mot précédent (Flèche gauche)"
+            title="Mot précédent"
             className="flex h-9 w-9 items-center justify-center rounded-full text-white transition hover:bg-white/15 disabled:cursor-not-allowed disabled:opacity-40"
           >
             <SkipBack className="h-5 w-5" aria-hidden="true" />
@@ -148,7 +152,7 @@ export function PlayerControls({
             onClick={onTogglePlayPause}
             disabled={totalMots === 0}
             aria-label={isPlaying ? "Mettre en pause" : "Lancer la lecture" }
-            title={isPlaying ? "Pause (Espace)" : "Lecture (Espace)"}
+            title={isPlaying ? "Pause" : "Lecture"}
             className="flex h-10 w-10 items-center justify-center rounded-full bg-white text-neutral-900 shadow transition hover:bg-slate-200 disabled:cursor-not-allowed disabled:opacity-40"
           >
             {
@@ -165,11 +169,25 @@ export function PlayerControls({
             onClick={onNext}
             disabled={!canGoNext}
             aria-label="Mot suivant"
-            title="Mot suivant (Flèche droite)"
+            title="Mot suivant"
             className="flex h-9 w-9 items-center justify-center rounded-full text-white transition hover:bg-white/15 disabled:cursor-not-allowed disabled:opacity-40"
           >
             <SkipForward className="h-5 w-5" aria-hidden="true" />
           </button>
+          <button
+            type="button"
+            onClick={onToggleShuffle}
+            disabled={totalMots <= 1}
+            aria-pressed={isShuffled}
+            aria-label={isShuffled ? "Désactiver le mode aléatoire" : "Activer le mode aléatoire"}
+            title={isShuffled ? "Mode aléatoire activé" : "Activer le mode aléatoire"}
+            className={`flex h-9 w-9 items-center justify-center rounded-full transition hover:bg-white/15 disabled:cursor-not-allowed disabled:opacity-40 ${
+              isShuffled ? "bg-white/20 text-emerald-400" : "text-white"
+            }`}
+          >
+            <Shuffle className="h-4 w-4" aria-hidden="true" />
+          </button>
+
         </div>
 
         <div className="text-xs font-medium tracking-wide text-white/90 sm:text-sm">

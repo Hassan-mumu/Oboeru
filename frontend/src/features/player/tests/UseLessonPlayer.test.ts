@@ -538,4 +538,131 @@ describe("useLessonPlayer", () => {
     });
     expect(result.current.phase).toBe("playing_translation");
   });
+
+  it("active et désactive le mode aléatoire sans altérer l'ordre initial (US-406)", () => {
+    const randomSpy = vi.spyOn(Math, "random").mockReturnValue(0);
+    try {
+      const base = makeLecon();
+      const motModele = base.mots[0];
+      const lecon3Mots = makeLecon({
+        mots: [
+          { ...motModele, mot_id: "mot-1", mot_source: "Un", mot_traduction: "One" },
+          { ...motModele, mot_id: "mot-2", mot_source: "Deux", mot_traduction: "Two" },
+          { ...motModele, mot_id: "mot-3", mot_source: "Trois", mot_traduction: "Three" },
+        ],
+      });
+
+      const { result } = renderHook(() => useLessonPlayer(lecon3Mots));
+
+      expect(result.current.isShuffled).toBe(false);
+      expect(result.current.currentMot?.mot_source).toBe("Un");
+
+      // Activation du shuffle : ["Un", "Deux", "Trois"] -> ["Deux", "Trois", "Un"]
+      act(() => {
+        result.current.toggleShuffle();
+      });
+
+      expect(result.current.isShuffled).toBe(true);
+      expect(result.current.currentIndex).toBe(0);
+      expect(result.current.currentMot?.mot_source).toBe("Deux");
+      // Le tableau d'origine reste intact
+      expect(lecon3Mots.mots.map((m) => m.mot_source)).toEqual(["Un", "Deux", "Trois"]);
+
+      // Désactivation : retour à l'ordre initial
+      act(() => {
+        result.current.toggleShuffle();
+      });
+
+      expect(result.current.isShuffled).toBe(false);
+      expect(result.current.currentIndex).toBe(0);
+      expect(result.current.currentMot?.mot_source).toBe("Un");
+    } finally {
+      randomSpy.mockRestore();
+    }
+  });
+
+  it("nettoie le chronomètre et enchaîne sur playing_source si on bascule shuffle pendant la lecture", () => {
+    const randomSpy = vi.spyOn(Math, "random").mockReturnValue(0);
+    try {
+      const lecon = makeLecon();
+      const { result } = renderHook(() => useLessonPlayer(lecon));
+
+      act(() => {
+        result.current.play();
+      });
+      act(() => {
+        MockAudio.instances[0].onended?.();
+      });
+      act(() => {
+        vi.advanceTimersByTime(500);
+      });
+
+      expect(result.current.phase).toBe("waiting");
+      expect(result.current.waitingRemainingMs).toBeGreaterThan(0);
+
+      // Bascule en mode aléatoire en plein milieu du chronomètre
+      act(() => {
+        result.current.toggleShuffle();
+      });
+
+      expect(result.current.isShuffled).toBe(true);
+      expect(result.current.isPlaying).toBe(true);
+      expect(result.current.currentIndex).toBe(0);
+      expect(result.current.phase).toBe("playing_source");
+      expect(result.current.waitingTotalMs).toBe(0);
+      expect(result.current.waitingRemainingMs).toBe(0);
+    } finally {
+      randomSpy.mockRestore();
+    }
+  });
+
+  it("génère un nouveau mélange lorsqu'on clique sur restart en mode aléatoire", () => {
+    const randomSpy = vi.spyOn(Math, "random").mockReturnValue(0);
+    try {
+      const base = makeLecon();
+      const motModele = base.mots[0];
+      const lecon3Mots = makeLecon({
+        mots: [
+          { ...motModele, mot_id: "mot-1", mot_source: "Un", mot_traduction: "One" },
+          { ...motModele, mot_id: "mot-2", mot_source: "Deux", mot_traduction: "Two" },
+          { ...motModele, mot_id: "mot-3", mot_source: "Trois", mot_traduction: "Three" },
+        ],
+      });
+
+      const { result } = renderHook(() => useLessonPlayer(lecon3Mots));
+
+      // 1er mélange (random = 0) -> ["Deux", "Trois", "Un"]
+      act(() => {
+        result.current.toggleShuffle();
+      });
+      expect(result.current.currentMot?.mot_source).toBe("Deux");
+
+      // 2e mélange au restart : i=2 -> j=0 (["Trois", "Deux", "Un"]), i=1 -> j=1 (inchangé)
+      randomSpy.mockReturnValueOnce(0).mockReturnValueOnce(0.99);
+      act(() => {
+        result.current.restart();
+      });
+
+      expect(result.current.isShuffled).toBe(true);
+      expect(result.current.currentIndex).toBe(0);
+      expect(result.current.phase).toBe("playing_source");
+      expect(result.current.currentMot?.mot_source).toBe("Trois");
+    } finally {
+      randomSpy.mockRestore();
+    }
+  });
+
+  it("ignore toggleShuffle sur une leçon contenant 0 ou 1 mot", () => {
+    const base = makeLecon();
+    const lecon1Mot = makeLecon({ mots: [base.mots[0]] });
+
+    const { result } = renderHook(() => useLessonPlayer(lecon1Mot));
+
+    act(() => {
+      result.current.toggleShuffle();
+    });
+
+    expect(result.current.isShuffled).toBe(false);
+    expect(result.current.currentIndex).toBe(0);
+  });
 });
