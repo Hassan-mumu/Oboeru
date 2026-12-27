@@ -378,4 +378,60 @@ describe("LessonPlayer", () => {
     expect(shuffleBtn).toBeDisabled();
   });
 
+  it("inverse l'affichage question/réponse via le bouton dédié (US-407)", () => {
+    const motModele = leconMock.mots[0];
+    const leconTest = {
+      ...leconMock,
+      parametres_sortie: { utiliser_traduction: true },
+      mots: [
+        {
+          ...motModele,
+          mot_id: "mot-1",
+          mot_source: "こんにちは",
+          mot_traduction: "Bonjour",
+        },
+      ],
+    };
+
+    render(<LessonPlayer lecon={leconTest} onQuit={vi.fn()} />);
+
+    expect(screen.getByText("こんにちは")).toBeInTheDocument();
+
+    const reverseBtn = screen.getByRole("button", {
+      name: "Inverser le sens de révision",
+    });
+    expect(reverseBtn).toBeEnabled();
+    expect(reverseBtn).toHaveAttribute("aria-pressed", "false");
+
+    // Activation du sens inversé -> la traduction devient la question
+    fireEvent.click(reverseBtn);
+
+    const activeBtn = screen.getByRole("button", {
+      name: "Revenir au sens normal",
+    });
+    expect(activeBtn).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByText("Bonjour")).toBeInTheDocument();
+
+    // Lancement puis Skip -> le mot source est révélé en réponse
+    fireEvent.keyDown(window, { code: "Space", key: " " });
+    fireEvent.click(
+      screen.getByRole("button", { name: "Passer à l'étape suivante" })
+    );
+    expect(screen.getByText("こんにちは")).toBeInTheDocument();
+  });
+
+  it("désactive le bouton d'inversion lorsque les traductions sont désactivées", () => {
+    const leconSansTrad = {
+      ...leconMock,
+      parametres_sortie: { utiliser_traduction: false },
+    };
+
+    render(<LessonPlayer lecon={leconSansTrad} onQuit={vi.fn()} />);
+
+    const reverseBtn = screen.getByRole("button", {
+      name: "Inverser le sens de révision",
+    });
+    expect(reverseBtn).toBeDisabled();
+  });
+
 });
