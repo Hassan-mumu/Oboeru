@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { CheckCircle2, RotateCcw, SkipForward, X, Check } from "lucide-react";
+import { CheckCircle2, RotateCcw, SkipForward, X, Check, AlertCircle, Loader2 } from "lucide-react";
 import Button from "@/src/components/ui/Button";
 import { PlayerPhase } from "@/src/types/player";
 import { PlayerStageProps } from "@/src/types/player";
@@ -59,6 +59,7 @@ export function PlayerStage({
     waitingRemainingMs,
     currentEvaluation,
     evaluationSummary,
+    saveStatus,
     onSkip,
     onRestart,
     onEvaluate,
@@ -125,6 +126,40 @@ export function PlayerStage({
             </div>
           )}
 
+          {saveStatus !== "idle" && (
+            <div
+              role="status"
+              aria-live="polite"
+              className={`mt-4 inline-flex items-center gap-1.5 text-xs font-medium ${
+                saveStatus === "saved"
+                  ? "text-emerald-700"
+                  : saveStatus === "error"
+                    ? "text-amber-700"
+                    : "text-slate-500"
+              }`}
+            >
+              {saveStatus === "saving" && (
+                <>
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                  <span>Enregistrement de la progression...</span>
+                </>
+              )}
+              {saveStatus === "saved" && (
+                <>
+                  <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Progression sauvegardée</span>
+                </>
+              )}
+              {saveStatus === "error" && (
+                <>
+                  <AlertCircle className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>
+                    Impossible d&apos;enregistrer la progression pour le moment.
+                  </span>
+                </>
+              )}
+            </div>
+          )}
           <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
             <Button type="button" variant="primary" onClick={onRestart}>
               <RotateCcw className="h-4 w-4" aria-hidden="true" />

@@ -7,6 +7,10 @@ import { LeconDetail } from "@/src/types/lecons";
 import { useLessonPlayer } from "@/src/features/player/hooks/useLessonPlayer";
 import { PlayerStage } from "@/src/features/player/components/PlayerStage";
 import { PlayerControls } from "@/src/features/player/components/PlayerControls";
+import { SessionSaveStatus, SaveSessionPayload } from "@/src/types/player";
+import { saveLessonSession } from "@/src/api/lecons";
+
+const MIN_PASSIVE_DURATION_SECONDS = 15;
 
 interface LessonPlayerProps {
   lecon: LeconDetail;
@@ -18,7 +22,32 @@ export function LessonPlayer({ lecon, onQuit }: LessonPlayerProps) {
   const player = useLessonPlayer(lecon);
   const containerRef = useRef<HTMLDivElement | null>(null);
   const [isFullscreen, setIsFullscreen] = useState(false);
-  
+
+  const [saveStatus, setSaveStatus] = useState<SessionSaveStatus>("idle");
+  const accumulatedMsRef = useRef(0);
+  const playStartedAtRef = useRef<number | null>(null);
+
+  const hasSavedAttemptRef = useRef(false);
+  const isSavingRef = useRef(false)
+
+  const snapshotRef = useRef({leconId: lecon.lecon_id, evaluations: player.evaluations, isReversed: player.isReversed })
+
+  useEffect( () => {
+
+      snapshotRef.current = {leconId : lecon.lecon_id , evaluations :player.evaluations, isReversed :player.isReversed}
+      
+  }, [lecon.lecon_id, player.evaluations, player.isReversed])
+
+  useEffect( () => {
+    if (player.isPlaying && playStartedAtRef.current === null){
+      playStartedAtRef.current = Date.now()
+    }
+    if (!player.isPlaying && playStartedAtRef.current !== null){
+      accumulatedMsRef.current += Date.now() - playStartedAtRef.current;
+      playStartedAtRef.current = null;
+    }
+  },[player.isPlaying])
+
   useEffect(()=> {
     function handleFullscreenChange() {
         setIsFullscreen(document.fullscreenElement === containerRef.current) 
@@ -65,9 +94,88 @@ export function LessonPlayer({ lecon, onQuit }: LessonPlayerProps) {
      
   },[togglePlayPause, previous, next])
 
+  const  getListeningDurationSeconds = useCallback(() =>  {
+    
+    const currentRunMs = playStartedAtRef.current !== null ? Date.now() - playStartedAtRef.current : 0
+    return Math.max(0, Math.floor((accumulatedMsRef.current + currentRunMs) / 1000))
+
+  },[])
+
+  const saveCurrentSession = useCallback((options?: {background?: boolean}) => {
+
+    const background = options?.background ?? false;
+    if (hasSavedAttemptRef.current || isSavingRef.current){return;}
+    const {leconId, evaluations, isReversed} = snapshotRef.current
+    const revTab = Object.entries(evaluations)
+    const revisions = revTab.map(([mot_id, result]) => ({mot_id, est_correct : result === "correct"}) )
+    const dureeSecondes = getListeningDurationSeconds()
+    if(revisions.length === 0 && dureeSecondes < MIN_PASSIVE_DURATION_SECONDS) {return;}
+
+    const payload :SaveSessionPayload = {sens_revision: isReversed ? "trad_vers_source" : "source_vers_trad",
+                                        duree_ecoute_secondes: dureeSecondes,
+                                        revisions}
+    hasSavedAttemptRef.current = true;
+    isSavingRef.current = true;
+
+    if (!background) {
+      queueMicrotask(() => {
+        if (isSavingRef.current) {
+          setSaveStatus("saving");
+        }
+      });
+    }  
+
+    saveLessonSession(leconId, payload).then( () => {
+      isSavingRef.current = false;
+      if (!background){
+        setSaveStatus("saved");
+      }
+    }).catch(() => {
+      isSavingRef.current = false;
+      if (!background){
+        hasSavedAttemptRef.current = false;
+        setSaveStatus("error");
+      }
+    })
+
+  },[getListeningDurationSeconds])
+
+
+// TODO 4 — Brancher les 4 déclencheurs de sauvegarde
+//
+// 1) Fin de session automatique (`useEffect` dépendant de `[player.phase, saveCurrentSession]`) :
+//    - Si `player.phase === "completed"`, appeler `saveCurrentSession()`.
+
+  useEffect( () => {
+      if(player.phase === "completed"){
+        saveCurrentSession();
+      }    
+  },[player.phase, saveCurrentSession])
+
+  useEffect ( () => {
+    function handlePageHide(){
+      saveCurrentSession({background: true})
+    }
+    window.addEventListener("pagehide", handlePageHide)
+    return () => {window.removeEventListener("pagehide", handlePageHide);
+      saveCurrentSession({background: true})
+    }
+  },[saveCurrentSession])
+
   function handleQuit(){
+    saveCurrentSession({background : true})
     player.stop();
     onQuit()
+  }
+
+  function handleRestart(){
+    saveCurrentSession({background : true});
+    hasSavedAttemptRef.current = false
+    isSavingRef.current = false;
+    accumulatedMsRef.current = 0;
+    playStartedAtRef.current = null;
+    setSaveStatus("idle");
+    player.restart()
   }
 
   return (
@@ -104,7 +212,7 @@ export function LessonPlayer({ lecon, onQuit }: LessonPlayerProps) {
         className={`group relative flex w-full flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-lg ${
           isFullscreen
             ? "h-screen rounded-none border-none"
-            : "h-[calc(100dvh-14.5rem)] min-h-115 max-h-190z"
+            : "h-[calc(100dvh-14.5rem)] min-h-115 max-h-190"
         }`}
       >
         <PlayerStage    
@@ -117,10 +225,11 @@ export function LessonPlayer({ lecon, onQuit }: LessonPlayerProps) {
             totalMots={player.totalMots}
             waitingTotalMs={player.waitingTotalMs}
             waitingRemainingMs={player.waitingRemainingMs}
+            saveStatus={saveStatus}
             currentEvaluation={player.currentEvaluation}
             evaluationSummary={player.evaluationSummary}
             onSkip={player.skip}
-            onRestart={player.restart}
+            onRestart={handleRestart}
             onEvaluate={player.evaluateCurrentWord}
         />
 
