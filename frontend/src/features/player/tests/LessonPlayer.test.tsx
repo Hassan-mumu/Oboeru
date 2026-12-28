@@ -3,6 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { LessonPlayer } from "@/src/features/player/components/LessonPlayer";
 import { LeconDetail } from "@/src/types/lecons";
 
+import { saveLessonSession } from "@/src/api/lecons";
+
 class MockAudio {
   static instances: MockAudio[] = [];
 
@@ -54,11 +56,40 @@ const leconMock: LeconDetail = {
   ],
 };
 
+async function flushPromises() {
+  await act(async () => {
+    await Promise.resolve();
+    await Promise.resolve();
+  });
+}
+
+vi.mock("@/src/api/lecons", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/src/api/lecons")>();
+  return {
+    ...actual,
+    saveLessonSession: vi.fn(),
+  };
+});
+
+const mockedSaveLessonSession = vi.mocked(saveLessonSession);
+
 describe("LessonPlayer", () => {
   beforeEach(() => {
     MockAudio.instances = [];
     vi.useFakeTimers();
     vi.stubGlobal("Audio", MockAudio);
+    mockedSaveLessonSession.mockReset();
+    mockedSaveLessonSession.mockResolvedValue({
+    session_id: "sess-1",
+    lecon_id: leconMock.lecon_id,
+    mode: "actif",
+    sens_revision: "source_vers_trad",
+    nb_revisions: 2,
+    nb_correctes: 2,
+    nb_ecoutes: 1,
+    date_debut: "2026-04-01T10:00:00Z",
+    date_fin: "2026-04-01T10:01:00Z",
+});
   });
 
   afterEach(() => {
@@ -533,6 +564,125 @@ describe("LessonPlayer", () => {
     fireEvent.click(screen.getByRole("button", { name: "Lancer la lecture" }));
     expect(screen.queryByRole("button", { name: "Vrai" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Faux" })).not.toBeInTheDocument();
+  });
+
+  it("sauvegarde automatiquement en fin de session sans doublon au clic sur Quitter", async () => {
+    const onQuit = vi.fn();
+    render(<LessonPlayer lecon={leconMock} onQuit={onQuit} />);
+
+    fireEvent.click(screen.getByRole("button", { name: /lancer la lecture/i }));
+    const skipBtn = () =>
+      screen.getByRole("button", { name: /passer à l'étape suivante/i });
+
+    fireEvent.click(skipBtn());
+    fireEvent.click(screen.getByRole("button", { name: /^vrai$/i }));
+    fireEvent.click(skipBtn());
+    fireEvent.click(screen.getByRole("button", { name: /^faux$/i }));
+
+    await flushPromises();
+
+    expect(mockedSaveLessonSession).toHaveBeenCalledTimes(1);
+    expect(mockedSaveLessonSession).toHaveBeenCalledWith(
+      leconMock.lecon_id,
+      expect.objectContaining({
+        sens_revision: "source_vers_trad",
+        revisions: [
+          { mot_id: leconMock.mots[0].mot_id, est_correct: true },
+          { mot_id: leconMock.mots[1].mot_id, est_correct: false },
+        ],
+      })
+    );
+    expect(screen.getByText(/progression sauvegardée/i)).toBeInTheDocument();
+
+    // Quitter après la fin ne doit PAS déclencher une 2e sauvegarde
+    fireEvent.click(screen.getByRole("button", { name: /quitter la session/i }));
+    expect(mockedSaveLessonSession).toHaveBeenCalledTimes(1);
+    expect(onQuit).toHaveBeenCalledTimes(1);
+  });
+
+  it("sauvegarde les évaluations en cours lorsqu'on quitte avant la fin", () => {
+    const onQuit = vi.fn();
+    render(<LessonPlayer lecon={leconMock} onQuit={onQuit} />);
+
+    fireEvent.click(screen.getByRole("button", { name: /lancer la lecture/i }));
+    fireEvent.click(
+      screen.getByRole("button", { name: /passer à l'étape suivante/i })
+    );
+    fireEvent.click(screen.getByRole("button", { name: /^vrai$/i }));
+
+    // Sortie en plein milieu de la leçon
+    fireEvent.click(screen.getByRole("button", { name: /quitter la session/i }));
+
+    expect(mockedSaveLessonSession).toHaveBeenCalledTimes(1);
+    expect(mockedSaveLessonSession).toHaveBeenCalledWith(
+      leconMock.lecon_id,
+      expect.objectContaining({
+        revisions: [{ mot_id: leconMock.mots[0].mot_id, est_correct: true }],
+      })
+    );
+    expect(onQuit).toHaveBeenCalledTimes(1);
+  });
+
+  it("n'envoie rien si l'apprenant quitte rapidement sans évaluer aucun mot", () => {
+    const onQuit = vi.fn();
+    render(<LessonPlayer lecon={leconMock} onQuit={onQuit} />);
+
+    fireEvent.click(screen.getByRole("button", { name: /quitter la session/i }));
+
+    expect(mockedSaveLessonSession).not.toHaveBeenCalled();
+    expect(onQuit).toHaveBeenCalledTimes(1);
+  });
+
+  it("sauvegarde sur pagehide en cas de fermeture d'onglet sans doublon au démontage", () => {
+    const { unmount } = render(
+      <LessonPlayer lecon={leconMock} onQuit={vi.fn()} />
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: /lancer la lecture/i }));
+    fireEvent.click(
+      screen.getByRole("button", { name: /passer à l'étape suivante/i })
+    );
+    fireEvent.click(screen.getByRole("button", { name: /^vrai$/i }));
+
+    window.dispatchEvent(new Event("pagehide"));
+    expect(mockedSaveLessonSession).toHaveBeenCalledTimes(1);
+
+    // Le démontage juste après ne doit pas renvoyer la même session
+    unmount();
+    expect(mockedSaveLessonSession).toHaveBeenCalledTimes(1);
+  });
+
+  it("affiche un message discret si la sauvegarde échoue et permet une nouvelle sauvegarde après Recommencer", async () => {
+    mockedSaveLessonSession.mockRejectedValueOnce(new Error("Erreur réseau"));
+
+    render(<LessonPlayer lecon={leconMock} onQuit={vi.fn()} />);
+
+    fireEvent.click(screen.getByRole("button", { name: /lancer la lecture/i }));
+    const skipBtn = () =>
+      screen.getByRole("button", { name: /passer à l'étape suivante/i });
+
+    fireEvent.click(skipBtn());
+    fireEvent.click(screen.getByRole("button", { name: /^vrai$/i }));
+    fireEvent.click(skipBtn());
+    fireEvent.click(screen.getByRole("button", { name: /^vrai$/i }));
+
+    await flushPromises();
+
+    expect(
+      screen.getByText(/impossible d'enregistrer la progression/i)
+    ).toBeInTheDocument();
+
+    // Recommencer puis refaire une tentative doit bien sauvegarder la 2e session
+    fireEvent.click(screen.getByRole("button", { name: /recommencer/i }));
+    fireEvent.click(skipBtn());
+    fireEvent.click(screen.getByRole("button", { name: /^faux$/i }));
+    fireEvent.click(skipBtn());
+    fireEvent.click(screen.getByRole("button", { name: /^vrai$/i }));
+
+    await flushPromises();
+
+    expect(mockedSaveLessonSession).toHaveBeenCalledTimes(3);
+    expect(screen.getByText(/progression sauvegardée/i)).toBeInTheDocument();
   });
 
 });
