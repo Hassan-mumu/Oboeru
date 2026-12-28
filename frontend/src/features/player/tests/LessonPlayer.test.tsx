@@ -166,23 +166,16 @@ describe("LessonPlayer", () => {
   it("affiche l'écran de fin de session et permet de recommencer", () => {
     render(<LessonPlayer lecon={leconMock} onQuit={vi.fn()} />);
 
-    // Aller jusqu'à la fin en enchaînant Play + Skips
+    // Aller jusqu'à la fin en enchaînant Play -> Skip (révélation) -> Vrai (mot suivant)
     fireEvent.click(screen.getByRole("button", { name: /lancer la lecture/i }));
     const skipBtn = () =>
       screen.getByRole("button", { name: /passer à l'étape suivante/i });
+    const trueBtn = () => screen.getByRole("button", { name: /^vrai$/i });
 
-    act(() => {
-      fireEvent.click(skipBtn()); // mot 1 -> traduction
-    });
-    act(() => {
-      fireEvent.click(skipBtn()); // mot 1 -> mot 2
-    });
-    act(() => {
-      fireEvent.click(skipBtn()); // mot 2 -> traduction
-    });
-    act(() => {
-      fireEvent.click(skipBtn()); // mot 2 -> completed
-    });
+    fireEvent.click(skipBtn()); // mot 1 -> traduction
+    fireEvent.click(trueBtn()); // mot 1 -> mot 2
+    fireEvent.click(skipBtn()); // mot 2 -> traduction
+    fireEvent.click(trueBtn()); // mot 2 -> completed
 
     expect(screen.getByText("Session terminée !")).toBeInTheDocument();
     expect(
@@ -432,6 +425,114 @@ describe("LessonPlayer", () => {
       name: "Inverser le sens de révision",
     });
     expect(reverseBtn).toBeDisabled();
+  });
+
+  it("affiche Vrai/Faux uniquement à la révélation, permet de modifier un choix et affiche le bilan final (US-404)", () => {
+    const motModele = leconMock.mots[0];
+    const lecon2Mots = {
+      ...leconMock,
+      parametres_sortie: { utiliser_traduction: true },
+      mots: [
+        { ...motModele, mot_id: "mot-1", mot_source: "こんにちは", mot_traduction: "Bonjour" },
+        { ...motModele, mot_id: "mot-2", mot_source: "ありがとう", mot_traduction: "Merci" },
+      ],
+    };
+
+    render(<LessonPlayer lecon={lecon2Mots} onQuit={vi.fn()} />);
+
+    // En idle : pas de boutons Vrai/Faux
+    expect(screen.queryByRole("button", { name: "Vrai" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Faux" })).not.toBeInTheDocument();
+
+    // Lancement -> playing_source : Skip visible, Vrai/Faux toujours masqués
+    fireEvent.click(screen.getByRole("button", { name: "Lancer la lecture" }));
+    expect(screen.queryByRole("button", { name: "Vrai" })).not.toBeInTheDocument();
+
+    // Révélation mot 1 -> Vrai/Faux remplacent Skip
+    fireEvent.click(screen.getByRole("button", { name: "Passer à l'étape suivante" }));
+    expect(screen.queryByRole("button", { name: "Passer à l'étape suivante" })).not.toBeInTheDocument();
+
+    const btnVrai = screen.getByRole("button", { name: "Vrai" });
+    const btnFaux = screen.getByRole("button", { name: "Faux" });
+    expect(btnVrai).toHaveAttribute("aria-pressed", "false");
+    expect(btnFaux).toHaveAttribute("aria-pressed", "false");
+
+    // Clic sur Vrai -> passe au mot 2
+    fireEvent.click(btnVrai);
+    expect(screen.getByText("ありがとう")).toBeInTheDocument();
+
+    // Retour sur le mot 1 -> le choix précédent ("Vrai") est présélectionné
+    fireEvent.click(screen.getByRole("button", { name: "Mot précédent" }));
+    fireEvent.click(screen.getByRole("button", { name: "Passer à l'étape suivante" }));
+    expect(screen.getByRole("button", { name: "Vrai" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: "Faux" })).toHaveAttribute("aria-pressed", "false");
+
+    // Modification du mot 1 en "Faux" -> repasse sur le mot 2
+    fireEvent.click(screen.getByRole("button", { name: "Faux" }));
+
+    // Évaluation du mot 2 en "Vrai" -> écran de fin avec bilan 50% (1 Vrai, 1 Faux)
+    fireEvent.click(screen.getByRole("button", { name: "Passer à l'étape suivante" }));
+    fireEvent.click(screen.getByRole("button", { name: "Vrai" }));
+
+    expect(screen.getByText("Session terminée !")).toBeInTheDocument();
+    expect(screen.getByLabelText("Bilan d'auto-évaluation")).toBeInTheDocument();
+    expect(screen.getByText("50%")).toBeInTheDocument();
+    expect(screen.getByText("2 sur 2 mots évalués")).toBeInTheDocument();
+  });
+
+  it("n'affiche pas de bilan trompeur (0%) si la session se termine en écoute mains libres", () => {
+    vi.useFakeTimers();
+    try {
+      const motModele = leconMock.mots[0];
+      const leconMainsLibres = {
+        ...leconMock,
+        parametres_audio: { ...leconMock.parametres_audio, silence: 0 },
+        parametres_sortie: { utiliser_traduction: true },
+        mots: [
+          {
+            ...motModele,
+            mot_id: "mot-1",
+            mot_source: "Test",
+            mot_traduction: "Essai",
+            a_audio_source: false,
+            a_audio_traduction: false,
+          },
+        ],
+      };
+
+      render(<LessonPlayer lecon={leconMainsLibres} onQuit={vi.fn()} />);
+
+      fireEvent.click(screen.getByRole("button", { name: "Lancer la lecture" }));
+
+      // Fallback source (1200ms) -> silence 0ms -> fallback traduction (2000ms) + transition (800ms)
+      act(() => {
+        vi.advanceTimersByTime(1200);
+      });
+      act(() => {
+        vi.advanceTimersByTime(0);
+      });
+      act(() => {
+        vi.advanceTimersByTime(2800);
+      });
+
+      expect(screen.getByText("Session terminée !")).toBeInTheDocument();
+      expect(screen.queryByLabelText("Bilan d'auto-évaluation")).not.toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("n'affiche jamais les boutons Vrai/Faux sur une leçon sans traduction", () => {
+    const leconSansTrad = {
+      ...leconMock,
+      parametres_sortie: { utiliser_traduction: false },
+    };
+
+    render(<LessonPlayer lecon={leconSansTrad} onQuit={vi.fn()} />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Lancer la lecture" }));
+    expect(screen.queryByRole("button", { name: "Vrai" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Faux" })).not.toBeInTheDocument();
   });
 
 });

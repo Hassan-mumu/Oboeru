@@ -811,4 +811,184 @@ describe("useLessonPlayer", () => {
       /\/api\/lecons\/lecon-1\/mots\/mot-sans-trad\/audio\/source$/
     );
   });
+
+  it("initialise l'auto-évaluation vide et ignore evaluateCurrentWord hors phase playing_translation (US-404)", () => {
+    const { result } = renderHook(() => useLessonPlayer(makeLecon()));
+
+    expect(result.current.evaluations).toEqual({});
+    expect(result.current.currentEvaluation).toBeNull();
+    expect(result.current.evaluationSummary).toEqual({
+      correctCount: 0,
+      incorrectCount: 0,
+      evaluatedCount: 0,
+      successRate: null,
+    });
+
+    // En idle, playing_source et waiting -> aucune évaluation ne doit être enregistrée
+    act(() => {
+      result.current.evaluateCurrentWord("correct");
+    });
+    expect(result.current.evaluationSummary.evaluatedCount).toBe(0);
+
+    act(() => {
+      result.current.play();
+    });
+    act(() => {
+      result.current.evaluateCurrentWord("correct");
+    });
+    expect(result.current.phase).toBe("playing_source");
+    expect(result.current.evaluationSummary.evaluatedCount).toBe(0);
+
+    act(() => {
+      MockAudio.instances[0].onended?.();
+    });
+    expect(result.current.phase).toBe("waiting");
+    act(() => {
+      result.current.evaluateCurrentWord("incorrect");
+    });
+    expect(result.current.phase).toBe("waiting");
+    expect(result.current.evaluationSummary.evaluatedCount).toBe(0);
+  });
+
+  it("enregistre Vrai/Faux en playing_translation, enchaîne les mots et calcule le bilan final", () => {
+    const { result } = renderHook(() => useLessonPlayer(makeLecon()));
+
+    act(() => {
+      result.current.play();
+    });
+    act(() => {
+      result.current.skip();
+    });
+    expect(result.current.phase).toBe("playing_translation");
+
+    // Mot 1 -> Vrai : enregistre et passe directement au mot 2
+    act(() => {
+      result.current.evaluateCurrentWord("correct");
+    });
+    expect(result.current.currentIndex).toBe(1);
+    expect(result.current.phase).toBe("playing_source");
+    expect(result.current.currentEvaluation).toBeNull();
+    expect(result.current.evaluationSummary).toEqual({
+      correctCount: 1,
+      incorrectCount: 0,
+      evaluatedCount: 1,
+      successRate: 100,
+    });
+
+    // Mot 2 -> Faux : enregistre et termine la session
+    act(() => {
+      result.current.skip();
+    });
+    act(() => {
+      result.current.evaluateCurrentWord("incorrect");
+    });
+    expect(result.current.phase).toBe("completed");
+    expect(result.current.isPlaying).toBe(false);
+    expect(result.current.evaluations).toEqual({
+      "mot-1": "correct",
+      "mot-2": "incorrect",
+    });
+    expect(result.current.evaluationSummary).toEqual({
+      correctCount: 1,
+      incorrectCount: 1,
+      evaluatedCount: 2,
+      successRate: 50,
+    });
+  });
+
+  it("permet de modifier une évaluation sans doublon et conserve les scores avec Reverse et Shuffle", () => {
+    const { result } = renderHook(() => useLessonPlayer(makeLecon()));
+
+    // Évalue mot-1 en "incorrect" -> passe au mot-2
+    act(() => {
+      result.current.play();
+    });
+    act(() => {
+      result.current.skip();
+    });
+    act(() => {
+      result.current.evaluateCurrentWord("incorrect");
+    });
+    expect(result.current.evaluationSummary).toEqual({
+      correctCount: 0,
+      incorrectCount: 1,
+      evaluatedCount: 1,
+      successRate: 0,
+    });
+
+    // Bascule Reverse puis Shuffle -> les évaluations déjà saisies sont conservées
+    act(() => {
+      result.current.toggleReverse();
+    });
+    act(() => {
+      result.current.toggleShuffle();
+    });
+    expect(result.current.evaluations["mot-1"]).toBe("incorrect");
+
+    // Retour en ordre normal sur mot-1 -> currentEvaluation reflète le choix précédent
+    act(() => {
+      result.current.toggleShuffle();
+    });
+    expect(result.current.currentMot?.mot_id).toBe("mot-1");
+    expect(result.current.currentEvaluation).toBe("incorrect");
+
+    // Ré-évaluation en "correct" -> écrase l'ancien choix sans doublon
+    act(() => {
+      result.current.skip();
+    });
+    act(() => {
+      result.current.evaluateCurrentWord("correct");
+    });
+    expect(result.current.evaluations).toEqual({ "mot-1": "correct" });
+    expect(result.current.evaluationSummary).toEqual({
+      correctCount: 1,
+      incorrectCount: 0,
+      evaluatedCount: 1,
+      successRate: 100,
+    });
+  });
+
+  it("réinitialise les évaluations lors d'un restart ou d'un stop", () => {
+    const { result } = renderHook(() => useLessonPlayer(makeLecon()));
+
+    act(() => {
+      result.current.play();
+    });
+    act(() => {
+      result.current.skip();
+    });
+    act(() => {
+      result.current.evaluateCurrentWord("correct");
+    });
+    expect(result.current.evaluationSummary.evaluatedCount).toBe(1);
+
+    // Restart remet le dictionnaire et le bilan à zéro
+    act(() => {
+      result.current.restart();
+    });
+    expect(result.current.evaluations).toEqual({});
+    expect(result.current.currentEvaluation).toBeNull();
+    expect(result.current.evaluationSummary).toEqual({
+      correctCount: 0,
+      incorrectCount: 0,
+      evaluatedCount: 0,
+      successRate: null,
+    });
+
+    // Nouvelle évaluation puis Stop -> remet également à zéro
+    act(() => {
+      result.current.skip();
+    });
+    act(() => {
+      result.current.evaluateCurrentWord("incorrect");
+    });
+    expect(result.current.evaluationSummary.evaluatedCount).toBe(1);
+
+    act(() => {
+      result.current.stop();
+    });
+    expect(result.current.evaluations).toEqual({});
+    expect(result.current.evaluationSummary.evaluatedCount).toBe(0);
+    expect(result.current.evaluationSummary.successRate).toBeNull();
+  });
 });
