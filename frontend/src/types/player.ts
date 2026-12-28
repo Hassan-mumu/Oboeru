@@ -7,7 +7,6 @@ export type PlayerPhase =
   | "playing_translation"
   | "completed";
 
-
 export interface PlayerStageProps {
   currentMot: MotLecteur | null;
   phase: PlayerPhase;
@@ -18,8 +17,11 @@ export interface PlayerStageProps {
   totalMots: number;
   waitingTotalMs: number;
   waitingRemainingMs: number;
+  currentEvaluation : (EvaluationResult | null);
+  evaluationSummary: SessionEvaluationSummary;
   onSkip: () => void;
   onRestart: () => void;
+  onEvaluate: (result: EvaluationResult) => void
 }
 
 export interface PlayerControlsProps {
@@ -54,3 +56,13 @@ export interface CountdownTimerProps {
   totalMs: number;
   isPlaying: boolean;
 }
+
+export type EvaluationResult = "correct" | "incorrect";
+
+export interface SessionEvaluationSummary {
+  correctCount : number
+  incorrectCount : number
+  evaluatedCount: number
+  successRate: number | null 
+}
+

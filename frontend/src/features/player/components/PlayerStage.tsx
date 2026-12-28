@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { CheckCircle2, RotateCcw, SkipForward } from "lucide-react";
+import { CheckCircle2, RotateCcw, SkipForward, X, Check } from "lucide-react";
 import Button from "@/src/components/ui/Button";
 import { PlayerPhase } from "@/src/types/player";
 import { PlayerStageProps } from "@/src/types/player";
@@ -57,8 +57,11 @@ export function PlayerStage({
     totalMots,
     waitingTotalMs,
     waitingRemainingMs,
+    currentEvaluation,
+    evaluationSummary,
     onSkip,
     onRestart,
+    onEvaluate,
 }: PlayerStageProps) {
 
     const effectiveReversed = isReversed && hasTranslation;
@@ -68,39 +71,73 @@ export function PlayerStage({
     const labelMots = `${totalMots} ${totalMots > 1  ? "mots" : "mot"}`;
     const phaseLabel =  getPhaseLabel(phase, isPlaying, hasTranslation, );
     const showAnswer = Boolean(isTranslationVisible && answerText);
-    const showSkip = phase !== "idle"
+    const showEvaluationButtons = phase === "playing_translation" && hasTranslation
+    const showSkip = phase !== "idle" && !showEvaluationButtons
 
   if (phase === "completed") {
     return (
-      <div className="flex h-full flex-1 flex-col items-center justify-center px-6 py-12 text-center">
-        <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-[#2A5B45]/10 text-[#2A5B45]">
-          <CheckCircle2 className="h-10 w-10" aria-hidden="true" />
-        </div>
+      <div className="flex h-full flex-1 flex-col overflow-y-auto px-6 pt-8 pb-28 [scrollbar-width:none] sm:px-12 [&::-webkit-scrollbar]:hidden">
+        <div className="my-auto flex w-full flex-col items-center text-center">
+          <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-[#2A5B45]/10 text-[#2A5B45]">
+            <CheckCircle2 className="h-9 w-9" aria-hidden="true" />
+          </div>
 
-        <h2 className="text-2xl font-bold text-slate-900 sm:text-3xl">
-          Session terminée !
-        </h2>
+          <h2 className="text-2xl font-bold text-slate-900 sm:text-3xl">
+            Session terminée !
+          </h2>
 
-        <p className="mt-2 text-sm text-slate-600 sm:text-base">
-          Vous avez parcouru {labelMots} dans cette leçon.
-        </p>
+          <p className="mt-2 text-sm text-slate-600 sm:text-base">
+            Vous avez parcouru {labelMots} dans cette leçon.
+          </p>
 
-        <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
-          <Button
-            type="button"
-            variant="primary"
-            onClick={onRestart}
-          >
-            <RotateCcw className="h-4 w-4" aria-hidden="true" />
-            Recommencer
-          </Button>
+          {/* Bilan d'auto-évaluation affiché uniquement si au moins 1 mot a été évalué */}
+          {evaluationSummary.evaluatedCount > 0 && (
+            <div
+              aria-label="Bilan d'auto-évaluation"
+              className="mt-5 w-full max-w-md rounded-xl border border-slate-200 bg-slate-50/80 p-4"
+            >
+              <div className="grid grid-cols-3 gap-3">
+                <div className="rounded-lg bg-white p-2.5 shadow-xs">
+                  <p className="text-xs font-medium text-slate-500">Réussite</p>
+                  <p className="mt-0.5 text-xl font-bold text-[#2A5B45]">
+                    {`${evaluationSummary.successRate}%`}
+                  </p>
+                </div>
 
-          <Link
-            href="/mes-medias"
-            className="inline-flex items-center justify-center rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 shadow-sm transition hover:bg-slate-50"
-          >
-            Retour à Mes Médias
-          </Link>
+                <div className="rounded-lg bg-white p-2.5 shadow-xs">
+                  <p className="text-xs font-medium text-slate-500">Vrai</p>
+                  <p className="mt-0.5 text-xl font-bold text-emerald-600">
+                    {evaluationSummary.correctCount}
+                  </p>
+                </div>
+
+                <div className="rounded-lg bg-white p-2.5 shadow-xs">
+                  <p className="text-xs font-medium text-slate-500">Faux</p>
+                  <p className="mt-0.5 text-xl font-bold text-rose-600">
+                    {evaluationSummary.incorrectCount}
+                  </p>
+                </div>
+              </div>
+
+              <p className="mt-3 text-xs text-slate-500">
+                {`${evaluationSummary.evaluatedCount} sur ${totalMots} ${totalMots > 1 ?"mots évalués":"mot évalué"}`}
+              </p>
+            </div>
+          )}
+
+          <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
+            <Button type="button" variant="primary" onClick={onRestart}>
+              <RotateCcw className="h-4 w-4" aria-hidden="true" />
+              Recommencer
+            </Button>
+
+            <Link
+              href="/mes-medias"
+              className="inline-flex items-center justify-center rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 shadow-sm transition hover:bg-slate-50"
+            >
+              Retour à Mes Médias
+            </Link>
+          </div>
         </div>
       </div>
     );
@@ -145,17 +182,49 @@ export function PlayerStage({
           )}
         </div>
 
-        <div className="mt-6 flex min-h-10 items-center justify-center">
-          {showSkip && (
-            <Button
-              type="button"
-              variant="secondary"
-              onClick={onSkip}
-              aria-label="Passer à l'étape suivante"
-            >
-              <SkipForward className="h-4 w-4" aria-hidden="true" />
-              Skip
-            </Button>
+<div className="mt-6 flex min-h-10 items-center justify-center gap-3">
+          {showEvaluationButtons ? (
+            <>
+              <button
+                type="button"
+                onClick={() => onEvaluate("incorrect")}
+                aria-pressed={currentEvaluation === "incorrect"}
+                className={`inline-flex items-center justify-center gap-2 rounded-lg border px-5 py-2 text-sm font-semibold transition ${
+                  currentEvaluation === "incorrect"
+                    ? "border-rose-600 bg-rose-600 text-white shadow-sm"
+                    : "border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100"
+                }`}
+              >
+                <X className="h-4 w-4" aria-hidden="true" />
+                Faux
+              </button>
+
+              <button
+                type="button"
+                onClick={ () => onEvaluate("correct")}
+                aria-pressed={currentEvaluation === "correct"}
+                className={`inline-flex items-center justify-center gap-2 rounded-lg border px-5 py-2 text-sm font-semibold transition ${
+                  currentEvaluation === "correct"
+                    ? "border-[#2A5B45] bg-[#2A5B45] text-white shadow-sm"
+                    : "border-emerald-200 bg-emerald-50 text-[#2A5B45] hover:bg-emerald-100"
+                }`}
+              >
+                <Check className="h-4 w-4" aria-hidden="true" />
+                Vrai
+              </button>
+            </>
+          ) : (
+            showSkip && (
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={onSkip}
+                aria-label="Passer à l'étape suivante"
+              >
+                <SkipForward className="h-4 w-4" aria-hidden="true" />
+                Skip
+              </Button>
+            )
           )}
         </div>
       </div>
