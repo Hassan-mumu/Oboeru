@@ -1,5 +1,5 @@
 import os
-from fastapi import APIRouter, Depends, Query, HTTPException
+from fastapi import APIRouter, Depends, Query, HTTPException, status
 from fastapi.responses import FileResponse
 from typing import Literal
 import uuid
@@ -8,11 +8,14 @@ from sqlalchemy.orm import Session, selectinload
 from sqlalchemy.sql.functions import count
 
 from models import Utilisateur, Mot, Lecon, Tag
+
 from schemas.lecons import LeconResume, LeconDetail, MotLecteur
 from schemas.tags import TagResponse, TagAssignation
+from schemas.apprentissage import SessionCreate, SessionEnregistreeResponse
 
 from database import get_db
 from services.auth_services import get_current_user
+from services.progression_services import enregistrer_session_lecon
 
 
 
@@ -191,3 +194,16 @@ def recuperer_audio_mot(lecon_id: uuid.UUID,mot_id: uuid.UUID,
         raise HTTPException(status_code=404, detail="Fichier audio introuvable.")
     
     return FileResponse(chemin, media_type="audio/mpeg")
+
+@router.post("/{lecon_id}/sessions", response_model=SessionEnregistreeResponse , status_code=status.HTTP_201_CREATED,)
+def sauvegarder_session_lecon(payload : SessionCreate ,
+                              lecon_id :uuid.UUID,
+                              db : Session = Depends(get_db),
+                              current_user : Utilisateur = Depends(get_current_user)
+):
+    
+    return enregistrer_session_lecon(db=db,
+                                     user_id=current_user.user_id,
+                                     lecon_id=lecon_id,
+                                     payload=payload)
+    
