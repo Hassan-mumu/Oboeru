@@ -1,5 +1,5 @@
 import { LeconResume, FiltresLecons, LeconDetail } from "@/src/types/lecons";
-
+import { SaveSessionPayload, SessionEnregistreeResponse } from "../types/player";
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
 
@@ -63,13 +63,34 @@ export async function getLeconDetail(leconId: string) : Promise<LeconDetail>{
         if (typeof data?.detail === "string"){message = data.detail;}
         throw new Error(message);
     }
-
     return data
-
 }
 
 export function getMotAudioUrl(leconId: string, motId: string, typeAudio: "source" | "traduction") : string {
-
     const url = `${API_BASE_URL}/api/lecons/${leconId}/mots/${motId}/audio/${typeAudio}`;
     return url;
+}
+
+export async function saveLessonSession(leconId: string, payload: SaveSessionPayload): Promise<SessionEnregistreeResponse> {
+    const response = await fetch(`${API_BASE_URL}/api/lecons/${leconId}/sessions`, {
+        method: "POST",
+        credentials: "include",
+        keepalive: true,
+        headers: {"Content-Type" : "application/json"},
+        body: JSON.stringify(payload)
+    })
+
+    const data = await response.json().catch( () => null);
+
+    if (response.status === 401){
+        throw new Error("Session expirée, veuillez vous reconnecter.");
+    }
+
+    if (!response.ok){
+        let message = "Impossible de sauvegarder votre progression.";
+        if (typeof data?.detail === "string"){message = data.detail;}
+        throw new Error(message);
+    }
+
+    return data
 }

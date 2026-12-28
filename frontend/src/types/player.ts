@@ -16,6 +16,7 @@ export interface PlayerStageProps {
   hasTranslation: boolean;
   totalMots: number;
   waitingTotalMs: number;
+  saveStatus: SessionSaveStatus;
   waitingRemainingMs: number;
   currentEvaluation : (EvaluationResult | null);
   evaluationSummary: SessionEvaluationSummary;
@@ -48,7 +49,6 @@ export interface PlayerControlsProps {
   onToggleFullscreen: () => void;
   onToggleShuffle: () => void;
   onToggleReverse: () => void;
-  
 }
 
 export interface CountdownTimerProps {
@@ -64,5 +64,32 @@ export interface SessionEvaluationSummary {
   incorrectCount : number
   evaluatedCount: number
   successRate: number | null 
+}
+
+export type SensRevision = "source_vers_trad" | "trad_vers_source"
+export type SessionSaveStatus = "idle" | "saving" | "saved" | "error"  
+
+export interface RevisionItemPayload {
+  mot_id: string
+  est_correct: boolean
+  texte_saisi?: string | null
+}
+
+export interface SaveSessionPayload {
+  sens_revision: SensRevision
+  duree_ecoute_secondes: number
+  revisions: RevisionItemPayload[]
+}
+
+export interface SessionEnregistreeResponse {
+  session_id: string
+  lecon_id: string
+  mode: "actif" | "passif" | "ecrit" | "tmr"
+  sens_revision: string
+  nb_revisions: number
+  nb_correctes: number
+  nb_ecoutes: number
+  date_debut: string
+  date_fin: string
 }
 
