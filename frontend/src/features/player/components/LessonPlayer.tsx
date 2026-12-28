@@ -117,8 +117,11 @@ export function LessonPlayer({ lecon, onQuit }: LessonPlayerProps) {
             totalMots={player.totalMots}
             waitingTotalMs={player.waitingTotalMs}
             waitingRemainingMs={player.waitingRemainingMs}
+            currentEvaluation={player.currentEvaluation}
+            evaluationSummary={player.evaluationSummary}
             onSkip={player.skip}
             onRestart={player.restart}
+            onEvaluate={player.evaluateCurrentWord}
         />
 
         <PlayerControls

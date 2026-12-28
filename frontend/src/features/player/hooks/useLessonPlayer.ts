@@ -1,10 +1,10 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, useMemo } from "react";
 import { LeconDetail, MotLecteur } from "@/src/types/lecons";
 import { getMotAudioUrl } from "@/src/api/lecons";
 import { shuffleArray } from "@/src/utils/shuffle"
-import {PlayerPhase} from "@/src/types/player"
+import {PlayerPhase, EvaluationResult, SessionEvaluationSummary} from "@/src/types/player"
 
 const FALLBACK_SOURCE_MS = 1200;
 const FALLBACK_TRANSLATION_MS = 2000;
@@ -20,12 +20,25 @@ function normalizeInitialVolume(rawVolume?: number): number {
 }
 
 
+// TODO 2 — État `evaluations` et valeurs dérivées
+// - Importer `useMemo` depuis `"react"` ainsi que `EvaluationResult` et `SessionEvaluationSummary`
+//   depuis `@/src/types/player`.
+// - Déclarer l'état `evaluations` de type `Record<string, EvaluationResult>` (défaut `{}`).
+// - Calculer `currentEvaluation` (`EvaluationResult | null`) :
+//     l'évaluation enregistrée pour `currentMot.mot_id`, ou `null` s'il n'y en a pas.
+// - Calculer `evaluationSummary` (`SessionEvaluationSummary`) via `useMemo` dépendant de `evaluations` :
+//     * parcourir `Object.values(evaluations)` pour compter `correctCount` et `incorrectCount` ;
+//     * `evaluatedCount = correctCount + incorrectCount` ;
+//     * `successRate = evaluatedCount > 0 ? Math.round((correctCount / evaluatedCount) * 100) : null`.
+
 export function useLessonPlayer(lecon: LeconDetail) {
 
     const [isShuffled, setIsShuffled] = useState(false);
     const [shuffledMot, setShuffledMot] = useState<MotLecteur[]>([]);
 
     const [isReversed, setIsReversed] = useState(false);
+
+    const [evaluations, setEvaluations] = useState<Record<string, EvaluationResult>>({})
 
     const mots = isShuffled ? shuffledMot :  lecon.mots
     const totalMots = mots.length;
@@ -59,6 +72,8 @@ export function useLessonPlayer(lecon: LeconDetail) {
 
     const canReverse = utiliserTraduction && lecon.mots.some((m) => Boolean(m.mot_traduction?.trim()) );
     const effectiveReversed = hasTranslation && isReversed;
+
+    const currentEvaluation : EvaluationResult | null = evaluations && currentMot ? evaluations[currentMot?.mot_id] ?? null : null; 
 
     const clearMedia = useCallback(
       () => {
@@ -120,7 +135,18 @@ export function useLessonPlayer(lecon: LeconDetail) {
         else if(phase !== "completed"){setPhase("idle");}
 
     }, [canReverse, isPlaying, clearMedia, phase, resetCountdown])
-    
+
+    const evaluationSummary : SessionEvaluationSummary = useMemo( () => {
+
+      const keyTab = Object.values(evaluations)
+      const correctCount = keyTab.filter((e) => e === "correct").length
+      const incorrectCount = keyTab.filter((e) => e === "incorrect").length
+      const evaluatedCount = correctCount + incorrectCount;
+      const successRate = evaluatedCount > 0 ? Math.round((correctCount / evaluatedCount) * 100) : null
+
+      return {correctCount, incorrectCount, evaluatedCount, successRate}
+
+    }, [evaluations])
 
     useEffect(() => {
         volumeRef.current = volume;
@@ -157,6 +183,23 @@ export function useLessonPlayer(lecon: LeconDetail) {
       },
       [totalMots],
     )
+
+// TODO 3 — Action `evaluateCurrentWord` (`useCallback`)
+// - Paramètre : `result: EvaluationResult`, retour `void`.
+// - Garde : ne rien faire si `!currentMot` OU `phase !== "playing_translation"`.
+// - Enregistrer l'évaluation de façon immuable :
+//     `setEvaluations((prev) => ({ ...prev, [currentMot.mot_id]: result }))`.
+// - Nettoyer l'audio et le chrono (`clearMedia()`, `resetCountdown()`).
+// - Passer directement au mot suivant via `advanceToNextWord()`.
+
+    const evaluateCurrentWord = useCallback( (result: EvaluationResult) => {
+
+      if(!currentMot || phase !== "playing_translation"){return;}
+      setEvaluations((prev) => ({...prev, [currentMot.mot_id] : result}))
+      clearMedia(); resetCountdown();
+      advanceToNextWord();  
+    },[currentMot, phase, clearMedia, resetCountdown, advanceToNextWord])
+
     const currentMotId = currentMot?.mot_id ?? null;
     const hasAudioSource = currentMot?.a_audio_source ?? false;
     const hasAudioTranslation = currentMot?.a_audio_traduction ?? false;
@@ -206,7 +249,7 @@ export function useLessonPlayer(lecon: LeconDetail) {
                         if (!cancelled){schedule(onDone,fallbackMs);}
                     });
                 }
-        };
+        };   
 
         if (phase === "playing_source"){
           playAudioFile(firstAudioType, () => {
@@ -341,11 +384,17 @@ export function useLessonPlayer(lecon: LeconDetail) {
       [currentIndex, goToIndex, phase, totalMots],
     )
 
+// TODO 4 — Réinitialisation & sortie du hook
+// - Réinitialiser `evaluations` à `{}` dans `restart()` et dans `stop()`.
+// - Exposer `evaluations`, `currentEvaluation`, `evaluationSummary` et `evaluateCurrentWord`
+//   dans l'objet retourné par `useLessonPlayer`.     
+
     const restart = useCallback(
       () => {
         if (totalMots === 0){return;}
         clearMedia();
         resetCountdown();
+        setEvaluations({});
         setCurrentIndex(0);
         setPhase("playing_source");
         setIsPlaying(true);
@@ -358,6 +407,7 @@ export function useLessonPlayer(lecon: LeconDetail) {
       () => {
         clearMedia();
         resetCountdown();
+        setEvaluations({});
         setIsPlaying(false);
         setPhase("idle");
         setCurrentIndex(0);
@@ -398,6 +448,9 @@ export function useLessonPlayer(lecon: LeconDetail) {
         canGoNext: currentIndex < totalMots - 1,
         canReverse,
         progressPercent: totalMots > 0 ? ((currentIndex + 1) / totalMots) * 100 : 0,
-        play, pause, togglePlayPause, skip, goToIndex, next, previous, restart, stop, setVolume, setSilenceSeconds, toggleMute, toggleShuffle, toggleReverse
+        evaluations,
+        currentEvaluation,
+        evaluationSummary,
+        play, pause, togglePlayPause, skip, goToIndex, next, previous, restart, stop, setVolume, setSilenceSeconds, evaluateCurrentWord,  toggleMute, toggleShuffle, toggleReverse
   };
 }
