@@ -233,3 +233,42 @@ def test_sauvegarder_session_invalide_retourne_422(
         },
     )
     assert res_doublon.status_code == 422
+    
+def test_sauvegarder_session_mode_ecrit_persiste_texte_saisi(
+    client: TestClient,
+    db_session: Session,
+):
+    user_id = _inscrire_et_connecter(client)
+    lecon, mots = _creer_lecon_avec_mots(db_session, user_id, nb_mots=2)
+
+    response = client.post(
+        f"/api/lecons/{lecon.lecon_id}/sessions",
+        json={
+            "sens_revision": "source_vers_trad",
+            "duree_ecoute_secondes": 75,
+            "revisions": [
+                {
+                    "mot_id": str(mots[0].mot_id),
+                    "est_correct": True,
+                    "texte_saisi": "Trad 0",
+                },
+                {
+                    "mot_id": str(mots[1].mot_id),
+                    "est_correct": False,
+                    "texte_saisi": "",
+                },
+            ],
+        },
+    )
+
+    assert response.status_code == 201
+    data = response.json()
+    assert data["mode"] == "ecrit"
+    assert data["nb_revisions"] == 2
+    assert data["nb_correctes"] == 1
+
+    revisions_en_base = {
+        r.mot_id: r for r in db_session.query(Revision).all()
+    }
+    assert revisions_en_base[mots[0].mot_id].texte_saisi == "Trad 0"
+    assert revisions_en_base[mots[1].mot_id].texte_saisi == ""
