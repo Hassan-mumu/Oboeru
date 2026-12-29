@@ -218,6 +218,7 @@ export function LessonPlayer({ lecon, onQuit }: LessonPlayerProps) {
             isTranslationVisible={player.isTranslationVisible}
             isReversed={player.isReversed}
             isWritingMode={player.isWritingMode}
+            isWritingTimerEnabled={player.isWritingTimerEnabled}
             hasTranslation={player.hasTranslation}
             totalMots={player.totalMots}
             waitingTotalMs={player.waitingTotalMs}
@@ -234,7 +235,7 @@ export function LessonPlayer({ lecon, onQuit }: LessonPlayerProps) {
             onSubmitWrittenAnswer={player.submitWrittenAnswer}
             onOverrideWrittenAnswer={player.overrideWrittenAnswer}
             onContinueWrittenReview={player.continueWrittenReview}
-
+            onToggleWritingTimer={player.toggleWritingTimer}
         />
 
         <PlayerControls

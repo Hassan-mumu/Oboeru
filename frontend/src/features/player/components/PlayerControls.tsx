@@ -76,7 +76,7 @@ export function PlayerControls({
         >
           <div className="mb-3 flex items-center justify-between">
             <span className="text-xs font-semibold tracking-wider text-slate-300 uppercase">
-              Réglages en direct
+              Réglages 
             </span>
             <button
               type="button"
@@ -110,9 +110,6 @@ export function PlayerControls({
               className="h-1.5 w-full cursor-pointer accent-emerald-400"
             />
 
-            <p className="text-xs text-slate-400">
-              Appliqué immédiatement sans regénérer l&apos;audio.
-            </p>
           </div>
         </div>
       )}
@@ -194,7 +191,7 @@ export function PlayerControls({
             onClick={onPrevious}
             disabled={!canGoPrevious}
             aria-label="Mot précédent"
-            title="Mot précédent (Flèche gauche)"
+            title="Mot précédent"
             className="flex h-9 w-9 items-center justify-center rounded-full text-white transition hover:bg-white/15 disabled:cursor-not-allowed disabled:opacity-40"
           >
             <SkipBack className="h-5 w-5" aria-hidden="true" />
@@ -205,7 +202,7 @@ export function PlayerControls({
             onClick={onTogglePlayPause}
             disabled={totalMots === 0}
             aria-label={isPlaying ? "Mettre en pause" : "Lancer la lecture"}
-            title={isPlaying ? "Pause (Espace)" : "Lecture (Espace)"}
+            title={isPlaying ? "Pause" : "Lecture"}
             className="flex h-10 w-10 items-center justify-center rounded-full bg-white text-neutral-900 shadow transition hover:bg-slate-200 disabled:cursor-not-allowed disabled:opacity-40"
           >
             {isPlaying ? (
@@ -220,7 +217,7 @@ export function PlayerControls({
             onClick={onNext}
             disabled={!canGoNext}
             aria-label="Mot suivant"
-            title="Mot suivant (Flèche droite)"
+            title="Mot suivant"
             className="flex h-9 w-9 items-center justify-center rounded-full text-white transition hover:bg-white/15 disabled:cursor-not-allowed disabled:opacity-40"
           >
             <SkipForward className="h-5 w-5" aria-hidden="true" />
@@ -263,7 +260,7 @@ export function PlayerControls({
                 ? "Mode écrit indisponible sans traduction"
                 : isWritingMode
                   ? "Mode écrit activé"
-                  : "Activer le mode écrit (saisie au clavier)"
+                  : "Activer le mode écrit"
             }
             className={`flex h-9 w-9 items-center justify-center rounded-full transition hover:bg-white/15 disabled:cursor-not-allowed disabled:opacity-40 ${
               isWritingMode ? "bg-white/20 text-emerald-400" : "text-white"

@@ -14,6 +14,7 @@ export interface PlayerStageProps {
   isTranslationVisible: boolean;
   isReversed: boolean;
   isWritingMode: boolean;
+  isWritingTimerEnabled: boolean;
   hasTranslation: boolean;
   totalMots: number;
   waitingTotalMs: number;
@@ -30,6 +31,8 @@ export interface PlayerStageProps {
   onSubmitWrittenAnswer: () => void;
   onOverrideWrittenAnswer: () => void;
   onContinueWrittenReview: () => void;
+  onToggleWritingTimer: () => void;
+
 }
 
 export interface PlayerControlsProps {

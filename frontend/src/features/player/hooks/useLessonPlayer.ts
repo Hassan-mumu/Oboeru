@@ -32,6 +32,7 @@ export function useLessonPlayer(lecon: LeconDetail) {
     const [isWritingMode, setIsWritingMode] = useState(false);
     const [writtenDraft, setWrittenDraftState ] = useState("");
     const [writtenAnswers, setWrittenAnswers] = useState<Record<string, string>>({});
+    const [isWritingTimerEnabled, setIsWritingTimerEnabled] = useState(true);
 
     const [evaluations, setEvaluations] = useState<Record<string, EvaluationResult>>({})
 
@@ -65,7 +66,8 @@ export function useLessonPlayer(lecon: LeconDetail) {
     const isWritingModeRef = useRef(isWritingMode);
     const writtenDraftRef = useRef(writtenDraft);
     const submitWrittenAnswerRef = useRef<() => void>(() => {})
-
+    const isWritingTimerEnabledRef = useRef(isWritingTimerEnabled);
+    
     const currentMot : MotLecteur | null = mots[currentIndex] ? mots[currentIndex] : null;
     const hasTranslation = utiliserTraduction && Boolean(currentMot?.mot_traduction);
 
@@ -76,6 +78,7 @@ export function useLessonPlayer(lecon: LeconDetail) {
 
     const canUseWritingMode = canReverse
     const currentWrittenAnswer : string | null = currentMot ? (writtenAnswers[currentMot.mot_id] ?? null) : null
+    const isUntimedWriting = isWritingMode && !isWritingTimerEnabled && hasTranslation;
 
     const clearMedia = useCallback(
       () => {
@@ -168,6 +171,10 @@ export function useLessonPlayer(lecon: LeconDetail) {
     },[isWritingMode])
 
     useEffect(() => {
+      isWritingTimerEnabledRef.current = isWritingTimerEnabled;
+    }, [isWritingTimerEnabled]);
+
+    useEffect(() => {
         volumeRef.current = volume;
         isMutedRef.current = isMuted;
         if (audioRef.current){
@@ -213,11 +220,26 @@ export function useLessonPlayer(lecon: LeconDetail) {
     },[currentMot, phase, clearMedia, resetCountdown, advanceToNextWord])
 
     const toggleWritingMode = useCallback( () => {
-      if(!canUseWritingMode){return;}
-      resetWrittenDraft();
-      setIsWritingMode((prev)=>(!prev));
 
-    },[canUseWritingMode, resetWrittenDraft])
+      if(!canUseWritingMode){return;}
+
+      const next = !isWritingMode;
+      resetWrittenDraft();
+      setIsWritingMode(next)
+
+      if (phase === "waiting" && !isWritingTimerEnabled && hasTranslation){
+        if(next){
+          clearMedia()
+          resetCountdown()
+        }
+        else{
+          const totalMs = Math.max(Math.round(silenceRef.current * 1000),0)
+          waitingRemainingRef.current = totalMs;
+          setWaitingTotalMs(totalMs);
+          setWaitingRemainingMs(totalMs);
+        }
+      }
+    },[canUseWritingMode, resetWrittenDraft,hasTranslation, clearMedia, isWritingMode, isWritingTimerEnabled, phase, resetCountdown])
 
     const submitWrittenAnswer = useCallback( (rawInput?: string) => {
       if ((!currentMot || !hasTranslation) || (phase !== "playing_source" && phase !== "waiting") ){return;}
@@ -232,6 +254,25 @@ export function useLessonPlayer(lecon: LeconDetail) {
       setPhase("playing_translation");
       if (!isCorrect){setIsPlaying(false);}
     },[clearMedia, currentMot, effectiveReversed, hasTranslation, phase, resetCountdown ])
+
+    const toggleWritingTimer = useCallback( () => {
+
+      const next = !isWritingTimerEnabled;
+      setIsWritingTimerEnabled(next)
+
+      if(phase === "waiting" && isWritingMode && hasTranslation){
+        if (!next){
+          clearMedia()
+          resetCountdown();
+        } 
+        else{
+          const totalMs = Math.max(Math.round(silenceRef.current * 1000),0)
+          waitingRemainingRef.current = totalMs;
+          setWaitingTotalMs(totalMs);
+          setWaitingRemainingMs(totalMs);
+        }
+      }
+    },[clearMedia, isWritingMode,hasTranslation, isWritingTimerEnabled,phase, resetCountdown ])
 
     useEffect( () => {
       submitWrittenAnswerRef.current = submitWrittenAnswer
@@ -309,15 +350,22 @@ export function useLessonPlayer(lecon: LeconDetail) {
         if (phase === "playing_source"){
           playAudioFile(firstAudioType, () => {
 
-              const totalMs = Math.max(Math.round(silenceRef.current * 1000),0);
-              waitingRemainingRef.current = totalMs;
-              setWaitingTotalMs(totalMs);
-              setWaitingRemainingMs(totalMs);
-              setPhase("waiting");
+              if (isWritingModeRef.current && !isWritingTimerEnabledRef.current && hasTranslation){
+                resetCountdown();
+                setPhase("waiting");
+              }
+              else {
+                const totalMs = Math.max(Math.round(silenceRef.current * 1000),0);
+                waitingRemainingRef.current = totalMs;
+                setWaitingTotalMs(totalMs);
+                setWaitingRemainingMs(totalMs);
+                setPhase("waiting");
+              }
           },
           FALLBACK_SOURCE_MS )
 
         }else if (phase === "waiting"){
+            if (isUntimedWriting){return clearMedia}
             const initialRemaining = waitingRemainingRef.current ?? Math.max(0, Math.round(silenceRef.current * 1000));
             if (initialRemaining <= 0){
               schedule(() => {
@@ -373,6 +421,7 @@ export function useLessonPlayer(lecon: LeconDetail) {
         phase,
         playbackRate,
         isPlaying,
+        isUntimedWriting,
         currentIndex,
         effectiveReversed,
     ]);
@@ -514,6 +563,7 @@ export function useLessonPlayer(lecon: LeconDetail) {
         isReversed,
         isTranslationVisible: phase === "playing_translation",
         isWritingMode,
+        isWritingTimerEnabled,
         canGoPrevious: currentIndex > 0 || phase === "completed",
         canGoNext: currentIndex < totalMots - 1,
         canReverse,
@@ -524,7 +574,7 @@ export function useLessonPlayer(lecon: LeconDetail) {
         evaluationSummary,
         play, pause, togglePlayPause, skip, goToIndex, next, previous, restart, stop, setVolume, continueWrittenReview,
         setSilenceSeconds, setWrittenDraft,submitWrittenAnswer, overrideWrittenAnswer, evaluateCurrentWord,
-        toggleMute, toggleShuffle, toggleReverse, toggleWritingMode,
+        toggleMute, toggleShuffle, toggleReverse, toggleWritingMode,toggleWritingTimer
 
   };
 }

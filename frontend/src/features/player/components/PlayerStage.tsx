@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import {useEffect, useRef} from "react";
-import { CheckCircle2, RotateCcw, SkipForward, X, Check, AlertCircle, Loader2, ArrowRight, Send } from "lucide-react";
+import { CheckCircle2, RotateCcw, SkipForward, X, Check, AlertCircle, Loader2, ArrowRight, Send, Timer, TimerOff } from "lucide-react";
 import Button from "@/src/components/ui/Button";
 import { PlayerPhase } from "@/src/types/player";
 import { PlayerStageProps } from "@/src/types/player";
@@ -12,7 +12,8 @@ function getPhaseLabel(
   phase: PlayerPhase,
   isPlaying: boolean,
   hasTranslation: boolean,
-  isWritingMode: boolean
+  isWritingMode: boolean,
+  isWritingTimerEnabled: boolean,
 ): string {
   if (phase === "completed") return "";
   if (phase === "idle") return "Appuyez sur Play pour démarrer";
@@ -23,7 +24,10 @@ function getPhaseLabel(
   if (phase === "playing_source") return "Écoute du mot...";
   if (phase === "waiting") {
     if (!hasTranslation) return "Pause...";
-    return isWritingMode ? "Tapez la réponse..." : "Traduisez mentalement...";
+    if (isWritingMode){
+      return isWritingTimerEnabled ? "Tapez la réponse..." : "Prenez votre temps, puis appuyez sur Entrée"
+    }
+    return "Traduisez mentalement...";
   }
   if (phase === "playing_translation") return "Traduction :";
   return "";
@@ -61,6 +65,7 @@ export function PlayerStage({
     isTranslationVisible,
     isReversed,
     isWritingMode,
+    isWritingTimerEnabled,
     hasTranslation,
     totalMots,
     waitingTotalMs,
@@ -76,6 +81,7 @@ export function PlayerStage({
     onWrittenDraftChange,
     onSubmitWrittenAnswer,
     onContinueWrittenReview,
+    onToggleWritingTimer,
 }: PlayerStageProps) {
 
     const effectiveReversed = isReversed && hasTranslation;
@@ -83,7 +89,7 @@ export function PlayerStage({
     const answerText = effectiveReversed ? currentMot?.mot_source : currentMot?.mot_traduction 
 
     const labelMots = `${totalMots} ${totalMots > 1  ? "mots" : "mot"}`;
-    const phaseLabel =  getPhaseLabel(phase, isPlaying, hasTranslation, isWritingMode );
+    const phaseLabel =  getPhaseLabel(phase, isPlaying, hasTranslation, isWritingMode, isWritingTimerEnabled  );
     const showAnswer = Boolean(isTranslationVisible && answerText);
 
     const inputRef = useRef<HTMLInputElement | null>(null);
@@ -240,6 +246,11 @@ export function PlayerStage({
               totalMs={waitingTotalMs}
               isPlaying={isPlaying}
             />
+          ) : phase === "waiting" && isWritingActive && !isWritingTimerEnabled ? (
+            <div className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-slate-50 px-4 py-1.5 text-xs font-medium text-slate-500">
+              <TimerOff className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Temps libre</span>
+            </div>
           ) : (
             <div className="flex h-16 w-16 items-center justify-center rounded-full border-2 border-dashed border-slate-200 text-xs font-medium text-slate-400">
               •••
@@ -249,26 +260,51 @@ export function PlayerStage({
 
         <div className="mt-6 flex min-h-10 w-full max-w-md flex-col items-center justify-center gap-3">
           {showWritingInput ? (
-            <form
-              onSubmit={handleWrittenSubmit}
-              className="flex w-full items-center gap-2"
-            >
-              <input
-                ref={inputRef}
-                type="text"
-                value={writtenDraft}
-                onChange={(e) => onWrittenDraftChange(e.target.value)}
-                placeholder="Saisissez votre réponse..."
-                aria-label="Votre réponse écrite"
-                autoComplete="off"
-                spellCheck={false}
-                className="flex-1 rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-base text-slate-900 shadow-xs transition outline-none focus:border-[#2A5B45] focus:ring-2 focus:ring-[#2A5B45]/20"
-              />
-              <Button type="submit" variant="primary">
-                <Send className="h-4 w-4" aria-hidden="true" />
-                Valider
-              </Button>
-            </form>
+            <div className="flex w-full flex-col items-center gap-2.5">
+              <form
+                onSubmit={handleWrittenSubmit}
+                className="flex w-full items-center gap-2"
+              >
+                <input
+                  ref={inputRef}
+                  type="text"
+                  value={writtenDraft}
+                  onChange={(e) => onWrittenDraftChange(e.target.value)}
+                  placeholder="Saisissez votre réponse..."
+                  aria-label="Votre réponse écrite"
+                  autoComplete="off"
+                  spellCheck={false}
+                  className="flex-1 rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-base text-slate-900 shadow-xs transition outline-none focus:border-[#2A5B45] focus:ring-2 focus:ring-[#2A5B45]/20"
+                />
+                <Button type="submit" variant="primary">
+                  <Send className="h-4 w-4" aria-hidden="true" />
+                  Valider
+                </Button>
+              </form>
+
+              <button
+                type="button"
+                onClick={onToggleWritingTimer}
+                aria-pressed={!isWritingTimerEnabled}
+                className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium transition ${
+                  !isWritingTimerEnabled
+                    ? "bg-emerald-50 text-[#2A5B45] hover:bg-emerald-100"
+                    : "text-slate-500 hover:bg-slate-100 hover:text-slate-700"
+                }`}
+              >
+                {isWritingTimerEnabled ? (
+                  <>
+                    <TimerOff className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>Couper le chronomètre</span>
+                  </>
+                ) : (
+                  <>
+                    <Timer className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>Temps libre · Réactiver le chronomètre</span>
+                  </>
+                )}
+              </button>
+            </div>    
           ) : showWrittenFeedback ? (
             <div
               role="status"

@@ -685,4 +685,187 @@ describe("LessonPlayer", () => {
     expect(screen.getByText(/progression sauvegardée/i)).toBeInTheDocument();
   });
 
+  it("évalue une réponse correcte en mode écrit, neutralise les raccourcis dans le champ et passe au mot suivant", () => {
+    render(<LessonPlayer lecon={leconMock} onQuit={vi.fn()} />);
+
+    fireEvent.click(screen.getByRole("button", { name: /activer le mode écrit/i }));
+    fireEvent.click(screen.getByRole("button", { name: /lancer la lecture/i }));
+
+    const input = screen.getByRole("textbox", { name: /votre réponse écrite/i });
+    expect(input).toHaveFocus();
+
+    // Les raccourcis clavier globaux ne doivent ni mettre en pause ni changer de mot pendant la saisie
+    fireEvent.keyDown(input, { key: " " });
+    fireEvent.keyDown(input, { key: "ArrowRight" });
+    expect(screen.getByRole("button", { name: /mettre en pause/i })).toBeInTheDocument();
+    expect(screen.getByText("Mot 1/2")).toBeInTheDocument();
+
+    fireEvent.change(input, { target: { value: "  bonjour  " } });
+    fireEvent.click(screen.getByRole("button", { name: /valider/i }));
+
+    expect(screen.getByText(/correct !/i)).toBeInTheDocument();
+    expect(screen.getByText("Bonjour")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /mettre en pause/i })).toBeInTheDocument();
+
+    // Fin de l'audio de traduction + transition -> passage au mot 2 avec champ vidé
+    act(() => {
+      MockAudio.instances.at(-1)?.onended?.();
+    });
+    act(() => {
+      vi.advanceTimersByTime(800);
+    });
+
+    expect(screen.getByText("さようなら")).toBeInTheDocument();
+    expect(
+      screen.getByRole("textbox", { name: /votre réponse écrite/i })
+    ).toHaveValue("");
+  });
+
+  it("met en pause sur erreur, permet de corriger avec 'J'avais juste' et sauvegarde texte_saisi", async () => {
+    render(<LessonPlayer lecon={leconMock} onQuit={vi.fn()} />);
+
+    fireEvent.click(screen.getByRole("button", { name: /activer le mode écrit/i }));
+    fireEvent.click(screen.getByRole("button", { name: /lancer la lecture/i }));
+
+    // Mot 1 : bonne réponse
+    fireEvent.change(
+      screen.getByRole("textbox", { name: /votre réponse écrite/i }),
+      { target: { value: "Bonjour" } }
+    );
+    fireEvent.click(screen.getByRole("button", { name: /valider/i }));
+
+    act(() => {
+      MockAudio.instances.at(-1)?.onended?.();
+    });
+    act(() => {
+      vi.advanceTimersByTime(800);
+    });
+
+    // Mot 2 : mauvaise réponse -> pause automatique + affichage de la saisie
+    fireEvent.change(
+      screen.getByRole("textbox", { name: /votre réponse écrite/i }),
+      { target: { value: "Salut" } }
+    );
+    fireEvent.click(screen.getByRole("button", { name: /valider/i }));
+
+    expect(screen.getByText(/à revoir/i)).toBeInTheDocument();
+    expect(screen.getByText("Salut")).toBeInTheDocument();
+    expect(screen.getByText("Au revoir")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /lancer la lecture/i })).toBeInTheDocument();
+
+    // Override manuel -> termine la leçon et sauvegarde avec est_correct: true et texte_saisi conservé
+    fireEvent.click(screen.getByRole("button", { name: /j'avais juste/i }));
+
+    await flushPromises();
+
+    expect(screen.getByText(/session terminée/i)).toBeInTheDocument();
+    expect(mockedSaveLessonSession).toHaveBeenCalledTimes(1);
+    expect(mockedSaveLessonSession).toHaveBeenCalledWith(
+      leconMock.lecon_id,
+      expect.objectContaining({
+        sens_revision: "source_vers_trad",
+        revisions: [
+          { mot_id: "mot-1", est_correct: true, texte_saisi: "Bonjour" },
+          { mot_id: "mot-2", est_correct: true, texte_saisi: "Salut" },
+        ],
+      })
+    );
+  });
+
+  it("marque un champ vide comme faux à l'expiration du chrono, met en pause et reprend au clic sur Continuer", () => {
+    const onQuit = vi.fn();
+    render(<LessonPlayer lecon={leconMock} onQuit={onQuit} />);
+
+    fireEvent.click(screen.getByRole("button", { name: /activer le mode écrit/i }));
+    fireEvent.click(screen.getByRole("button", { name: /lancer la lecture/i }));
+
+    // Fin de l'audio source -> entrée en phase d'attente (2 secondes dans leconMock)
+    act(() => {
+      MockAudio.instances.at(-1)?.onended?.();
+    });
+    act(() => {
+      vi.advanceTimersByTime(2000);
+    });
+
+    expect(screen.getByText(/à revoir/i)).toBeInTheDocument();
+    expect(screen.getByText(/aucune réponse saisie/i)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /lancer la lecture/i })).toBeInTheDocument();
+
+    // Continuer reprend la lecture sur le mot 2
+    fireEvent.click(screen.getByRole("button", { name: /continuer/i }));
+    expect(screen.getByText("さようなら")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /mettre en pause/i })).toBeInTheDocument();
+
+    // Quitter sauvegarde bien texte_saisi: "" pour le mot 1
+    fireEvent.click(screen.getByRole("button", { name: /quitter la session/i }));
+    expect(mockedSaveLessonSession).toHaveBeenCalledWith(
+      leconMock.lecon_id,
+      expect.objectContaining({
+        revisions: [{ mot_id: "mot-1", est_correct: false, texte_saisi: "" }],
+      })
+    );
+    expect(onQuit).toHaveBeenCalledTimes(1);
+  });
+
+  it("compare contre le mot source lorsque le mode écrit est combiné au sens inversé", () => {
+    render(<LessonPlayer lecon={leconMock} onQuit={vi.fn()} />);
+
+    fireEvent.click(screen.getByRole("button", { name: /inverser le sens/i }));
+    fireEvent.click(screen.getByRole("button", { name: /activer le mode écrit/i }));
+    fireEvent.click(screen.getByRole("button", { name: /lancer la lecture/i }));
+
+    expect(screen.getByText("Bonjour")).toBeInTheDocument();
+
+    fireEvent.change(
+      screen.getByRole("textbox", { name: /votre réponse écrite/i }),
+      { target: { value: "おはよう" } }
+    );
+    fireEvent.click(screen.getByRole("button", { name: /valider/i }));
+
+    expect(screen.getByText(/correct !/i)).toBeInTheDocument();
+    expect(screen.getByText("おはよう")).toBeInTheDocument();
+  });
+
+  it("désactive le mode écrit lorsque la leçon n'utilise pas les traductions", () => {
+    const leconSansTrad: LeconDetail = {
+      ...leconMock,
+      parametres_sortie: { utiliser_traduction: false },
+    };
+
+    render(<LessonPlayer lecon={leconSansTrad} onQuit={vi.fn()} />);
+
+    expect(
+      screen.getByRole("button", { name: /activer le mode écrit/i })
+    ).toBeDisabled();
+  });
+
+  it("permet de couper le chronomètre en mode écrit pour répondre sans limite de temps", () => {
+    render(<LessonPlayer lecon={leconMock} onQuit={vi.fn()} />);
+
+    fireEvent.click(screen.getByRole("button", { name: /activer le mode écrit/i }));
+    fireEvent.click(screen.getByRole("button", { name: /lancer la lecture/i }));
+
+    fireEvent.click(screen.getByRole("button", { name: /couper le chronomètre/i }));
+
+    // Fin de l'audio source + longue attente (10 secondes) -> aucune auto-soumission
+    act(() => {
+      MockAudio.instances.at(-1)?.onended?.();
+    });
+    act(() => {
+      vi.advanceTimersByTime(10000);
+    });
+
+    expect(screen.getByText(/^temps libre$/i)).toBeInTheDocument();
+    expect(screen.queryByText(/à revoir/i)).not.toBeInTheDocument();
+
+    // L'apprenant peut soumettre quand il veut
+    fireEvent.change(
+      screen.getByRole("textbox", { name: /votre réponse écrite/i }),
+      { target: { value: "Bonjour" } }
+    );
+    fireEvent.click(screen.getByRole("button", { name: /valider/i }));
+
+    expect(screen.getByText(/correct !/i)).toBeInTheDocument();
+  });
+
 });
