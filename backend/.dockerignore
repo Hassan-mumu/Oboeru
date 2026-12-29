@@ -1,0 +1,10 @@
+# - Dans `backend/.dockerignore` : exclure `.venv`, `__pycache__`, `.env`, `.env.*`, `audio`, `tests`, `.pytest_cache`.
+
+.venv
+__pycache__
+.env
+.env*
+audio
+tests
+.pytest_cache
+*.xlsx

@@ -41,7 +41,7 @@ describe("api/generation", () => {
     const result = await startGeneration(MOCK_PAYLOAD);
 
     expect(result).toEqual({ task_id: "task-uuid-123" });
-    expect(fetchMock).toHaveBeenCalledWith(`${API_BASE_URL}/api/generer-lecon/`, {
+    expect(fetchMock).toHaveBeenCalledWith(`${API_BASE_URL}/api/generer-lecon`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       credentials: "include",

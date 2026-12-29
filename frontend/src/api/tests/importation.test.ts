@@ -35,7 +35,7 @@ describe("api/importation — uploadExcelFile", () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
 
     const [url, init] = fetchMock.mock.calls[0];
-    expect(url).toBe(`${API_URL}/upload/`);
+    expect(url).toBe(`${API_URL}/api/upload`);
     expect(init.method).toBe("POST");
     expect(init.headers).toBeUndefined();
     expect(init.body).toBeInstanceOf(FormData);

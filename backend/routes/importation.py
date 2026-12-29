@@ -1,9 +1,9 @@
 import pandas as pd
 from fastapi import APIRouter, File, UploadFile
 
-router = APIRouter(tags=["Importation"])
+router = APIRouter(prefix="/api", tags=["Importation"])
 
-@router.post("/upload/")
+@router.post("/upload")
 async def upload_fichier(file: UploadFile = File(...)):
     try:
         extension = file.filename.split(".")[-1].lower()

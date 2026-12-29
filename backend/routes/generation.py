@@ -13,7 +13,7 @@ from services.audio_mixer import generer_export_statique, generer_lecon_dynamiqu
 from services.tts_services import generer_audio_mot
 from services.auth_services import get_current_user_optional
 
-router = APIRouter(tags=["Génération Audio"])
+router = APIRouter(prefix="/api", tags=["Génération Audio"])
 
 VOIX_AUTORISEES = {"nova", "alloy", "onyx"}
 
@@ -72,7 +72,7 @@ def tache_generation_arriere_plan(task_id: str, payload: GenerationPayload, user
 
     taches_actives[task_id]["termine"] = True
 
-@router.get("/test-tts/")
+@router.get("/test-tts")
 async def tester_voix(voix: str = "nova", partie: str = "source" ):
     """Route d'aperçu vocal statique avec cache disque (US-302b)."""
     # TODO 1 : Valider `voix` et `partie`
@@ -120,7 +120,7 @@ async def tester_voix(voix: str = "nova", partie: str = "source" ):
     return response
 
 
-@router.post("/api/generer-lecon/")
+@router.post("/generer-lecon/")
 async def api_generer_lecon(payload: GenerationPayload,
                             background_tasks: BackgroundTasks,
                             current_user: Optional[Utilisateur] = Depends(get_current_user_optional) ):
@@ -141,7 +141,7 @@ async def api_generer_lecon(payload: GenerationPayload,
     return {"task_id": task_id, "message": "Génération démarrée"}
 
 
-@router.get("/api/progression/{task_id}")
+@router.get("/progression/{task_id}")
 async def flux_progression(task_id: str):
     async def generateur_evenements():
         while True:
@@ -161,7 +161,7 @@ async def flux_progression(task_id: str):
     return StreamingResponse(generateur_evenements(), media_type="text/event-stream")
 
 
-@router.get("/api/telecharger/{task_id}")
+@router.get("/telecharger/{task_id}")
 async def telecharger_lecon(task_id: str):
     etat = taches_actives.get(task_id)
     if not etat or not etat.get("termine"):

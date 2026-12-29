@@ -1,0 +1,70 @@
+services:
+  db:
+    image: postgres:15-alpine
+    env_file: .env.prod
+
+    volumes:
+      - oboeru_pg_data_prod:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL","pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}" ]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
+    networks:
+      - db_net
+    restart: unless-stopped
+
+  backend:
+    build: ./backend
+    env_file: .env.prod
+    depends_on: 
+      db:
+        condition: service_healthy
+    volumes:
+      - oboeru_audio_data:/app/audio
+    networks:
+      - proxy_net
+      - db_net
+    restart: unless-stopped
+  
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        NEXT_PUBLIC_API_URL: ""
+    depends_on:
+      -  backend
+    networks:
+      - proxy_net
+    restart: unless-stopped
+
+  proxy:
+    image: caddy:2-alpine
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      APP_DOMAIN: ${APP_DOMAIN:-:80}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - frontend
+      - backend
+    networks:
+      - proxy_net
+    restart: unless-stopped
+
+volumes:
+  oboeru_pg_data_prod:
+  oboeru_audio_data:
+  caddy_data:
+  caddy_config:
+
+networks:
+  proxy_net:
+  db_net: 
+    internal: true

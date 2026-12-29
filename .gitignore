@@ -11,6 +11,9 @@ frontend/out/
 
 # Variables d'environnement (Sécurité)
 .env
+.env*
+!.env.example
+!.env.prod.example
 
 # dossier setting de l'environnement
 .vscode
