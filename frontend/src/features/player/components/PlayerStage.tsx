@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { CheckCircle2, RotateCcw, SkipForward, X, Check, AlertCircle, Loader2 } from "lucide-react";
+import {useEffect, useRef} from "react";
+import { CheckCircle2, RotateCcw, SkipForward, X, Check, AlertCircle, Loader2, ArrowRight, Send, Timer, TimerOff } from "lucide-react";
 import Button from "@/src/components/ui/Button";
 import { PlayerPhase } from "@/src/types/player";
 import { PlayerStageProps } from "@/src/types/player";
@@ -10,14 +11,23 @@ import { CountdownTimer } from "@/src/features/player/components/CountdownTimer"
 function getPhaseLabel(
   phase: PlayerPhase,
   isPlaying: boolean,
-  hasTranslation: boolean
+  hasTranslation: boolean,
+  isWritingMode: boolean,
+  isWritingTimerEnabled: boolean,
 ): string {
   if (phase === "completed") return "";
   if (phase === "idle") return "Appuyez sur Play pour démarrer";
+  if (phase === "playing_translation" && isWritingMode && !isPlaying) {
+    return "Vérifiez la correction :";
+  }
   if (!isPlaying) return "Lecture en pause";
-  if (phase === "playing_source") return "Écoute du mot..." ;
+  if (phase === "playing_source") return "Écoute du mot...";
   if (phase === "waiting") {
-    return hasTranslation ? "Traduisez mentalement..." : "Pause...";
+    if (!hasTranslation) return "Pause...";
+    if (isWritingMode){
+      return isWritingTimerEnabled ? "Tapez la réponse..." : "Prenez votre temps, puis appuyez sur Entrée"
+    }
+    return "Traduisez mentalement...";
   }
   if (phase === "playing_translation") return "Traduction :";
   return "";
@@ -50,19 +60,28 @@ function getAnswerSizeClass(text: string): string {
 export function PlayerStage({
     currentMot,
     phase,
+    writtenDraft,
     isPlaying,
     isTranslationVisible,
     isReversed,
+    isWritingMode,
+    isWritingTimerEnabled,
     hasTranslation,
     totalMots,
     waitingTotalMs,
     waitingRemainingMs,
     currentEvaluation,
+    currentWrittenAnswer,
     evaluationSummary,
     saveStatus,
     onSkip,
     onRestart,
     onEvaluate,
+    onOverrideWrittenAnswer,
+    onWrittenDraftChange,
+    onSubmitWrittenAnswer,
+    onContinueWrittenReview,
+    onToggleWritingTimer,
 }: PlayerStageProps) {
 
     const effectiveReversed = isReversed && hasTranslation;
@@ -70,10 +89,27 @@ export function PlayerStage({
     const answerText = effectiveReversed ? currentMot?.mot_source : currentMot?.mot_traduction 
 
     const labelMots = `${totalMots} ${totalMots > 1  ? "mots" : "mot"}`;
-    const phaseLabel =  getPhaseLabel(phase, isPlaying, hasTranslation, );
+    const phaseLabel =  getPhaseLabel(phase, isPlaying, hasTranslation, isWritingMode, isWritingTimerEnabled  );
     const showAnswer = Boolean(isTranslationVisible && answerText);
-    const showEvaluationButtons = phase === "playing_translation" && hasTranslation
-    const showSkip = phase !== "idle" && !showEvaluationButtons
+
+    const inputRef = useRef<HTMLInputElement | null>(null);
+    const isWritingActive = isWritingMode && hasTranslation;
+    const showWritingInput = isWritingActive && (phase === "playing_source" || phase === "waiting");
+    const showWrittenFeedback = isWritingActive && phase === "playing_translation" && currentEvaluation !== null;
+
+    const showEvaluationButtons = phase === "playing_translation" && hasTranslation && !isWritingActive;
+    const showSkip = phase !== "idle" && !showEvaluationButtons && !showWritingInput && !showWrittenFeedback
+
+    useEffect(() => {
+      if (showWritingInput) {
+        inputRef.current?.focus();
+      }
+    }, [showWritingInput, currentMot?.mot_id]);
+
+    function handleWrittenSubmit(e: React.FormEvent<HTMLFormElement>) {
+      e.preventDefault();
+      onSubmitWrittenAnswer();
+    }
 
   if (phase === "completed") {
     return (
@@ -210,6 +246,11 @@ export function PlayerStage({
               totalMs={waitingTotalMs}
               isPlaying={isPlaying}
             />
+          ) : phase === "waiting" && isWritingActive && !isWritingTimerEnabled ? (
+            <div className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-slate-50 px-4 py-1.5 text-xs font-medium text-slate-500">
+              <TimerOff className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Temps libre</span>
+            </div>
           ) : (
             <div className="flex h-16 w-16 items-center justify-center rounded-full border-2 border-dashed border-slate-200 text-xs font-medium text-slate-400">
               •••
@@ -217,9 +258,109 @@ export function PlayerStage({
           )}
         </div>
 
-<div className="mt-6 flex min-h-10 items-center justify-center gap-3">
-          {showEvaluationButtons ? (
-            <>
+        <div className="mt-6 flex min-h-10 w-full max-w-md flex-col items-center justify-center gap-3">
+          {showWritingInput ? (
+            <div className="flex w-full flex-col items-center gap-2.5">
+              <form
+                onSubmit={handleWrittenSubmit}
+                className="flex w-full items-center gap-2"
+              >
+                <input
+                  ref={inputRef}
+                  type="text"
+                  value={writtenDraft}
+                  onChange={(e) => onWrittenDraftChange(e.target.value)}
+                  placeholder="Saisissez votre réponse..."
+                  aria-label="Votre réponse écrite"
+                  autoComplete="off"
+                  spellCheck={false}
+                  className="flex-1 rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-base text-slate-900 shadow-xs transition outline-none focus:border-[#2A5B45] focus:ring-2 focus:ring-[#2A5B45]/20"
+                />
+                <Button type="submit" variant="primary">
+                  <Send className="h-4 w-4" aria-hidden="true" />
+                  Valider
+                </Button>
+              </form>
+
+              <button
+                type="button"
+                onClick={onToggleWritingTimer}
+                aria-pressed={!isWritingTimerEnabled}
+                className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium transition ${
+                  !isWritingTimerEnabled
+                    ? "bg-emerald-50 text-[#2A5B45] hover:bg-emerald-100"
+                    : "text-slate-500 hover:bg-slate-100 hover:text-slate-700"
+                }`}
+              >
+                {isWritingTimerEnabled ? (
+                  <>
+                    <TimerOff className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>Couper le chronomètre</span>
+                  </>
+                ) : (
+                  <>
+                    <Timer className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>Temps libre · Réactiver le chronomètre</span>
+                  </>
+                )}
+              </button>
+            </div>    
+          ) : showWrittenFeedback ? (
+            <div
+              role="status"
+              aria-live="polite"
+              className="flex w-full flex-col items-center gap-3"
+            >
+              {currentEvaluation === "correct" ? (
+                <div className="inline-flex items-center gap-2 rounded-full border border-emerald-200 bg-emerald-50 px-4 py-1.5 text-sm font-semibold text-[#2A5B45]">
+                  <Check className="h-4 w-4" aria-hidden="true" />
+                  <span>Correct !</span>
+                </div>
+              ) : (
+                <>
+                  <div className="flex w-full flex-col items-center gap-1 rounded-xl border border-rose-200 bg-rose-50/80 px-4 py-2.5 text-sm">
+                    <span className="inline-flex items-center gap-1.5 font-semibold text-rose-700">
+                      <X className="h-4 w-4" aria-hidden="true" />
+                      À revoir
+                    </span>
+                    <p className="text-slate-600">
+                      Votre saisie :{" "}
+                      {currentWrittenAnswer ? (
+                        <span className="font-medium text-rose-700 line-through">
+                          {currentWrittenAnswer}
+                        </span>
+                      ) : (
+                        <span className="italic text-slate-500">
+                          Aucune réponse saisie
+                        </span>
+                      )}
+                    </p>
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-center gap-2">
+                    <button
+                      type="button"
+                      onClick={onOverrideWrittenAnswer}
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 transition hover:bg-slate-50"
+                    >
+                      <Check className="h-3.5 w-3.5 text-[#2A5B45]" aria-hidden="true" />
+                      J&apos;avais juste
+                    </button>
+
+                    <Button
+                      type="button"
+                      variant="primary"
+                      onClick={onContinueWrittenReview}
+                    >
+                      Continuer
+                      <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                    </Button>
+                  </div>
+                </>
+              )}
+            </div>
+          ) : showEvaluationButtons ? (
+            <div className="flex items-center justify-center gap-3">
               <button
                 type="button"
                 onClick={() => onEvaluate("incorrect")}
@@ -236,7 +377,7 @@ export function PlayerStage({
 
               <button
                 type="button"
-                onClick={ () => onEvaluate("correct")}
+                onClick={() => onEvaluate("correct")}
                 aria-pressed={currentEvaluation === "correct"}
                 className={`inline-flex items-center justify-center gap-2 rounded-lg border px-5 py-2 text-sm font-semibold transition ${
                   currentEvaluation === "correct"
@@ -247,7 +388,7 @@ export function PlayerStage({
                 <Check className="h-4 w-4" aria-hidden="true" />
                 Vrai
               </button>
-            </>
+            </div>
           ) : (
             showSkip && (
               <Button

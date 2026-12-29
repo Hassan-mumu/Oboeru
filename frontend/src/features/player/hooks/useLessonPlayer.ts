@@ -1,10 +1,13 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, useMemo } from "react";
-import { LeconDetail, MotLecteur } from "@/src/types/lecons";
 import { getMotAudioUrl } from "@/src/api/lecons";
-import { shuffleArray } from "@/src/utils/shuffle"
+
+import { LeconDetail, MotLecteur } from "@/src/types/lecons";
 import {PlayerPhase, EvaluationResult, SessionEvaluationSummary} from "@/src/types/player"
+
+import { shuffleArray } from "@/src/utils/shuffle"
+import { compareWrittenAnswer } from "@/src/features/player/utils/writtenAnswer";
 
 const FALLBACK_SOURCE_MS = 1200;
 const FALLBACK_TRANSLATION_MS = 2000;
@@ -19,24 +22,17 @@ function normalizeInitialVolume(rawVolume?: number): number {
   return Math.min(Math.max(rawVolume,0),1) 
 }
 
-
-// TODO 2 — État `evaluations` et valeurs dérivées
-// - Importer `useMemo` depuis `"react"` ainsi que `EvaluationResult` et `SessionEvaluationSummary`
-//   depuis `@/src/types/player`.
-// - Déclarer l'état `evaluations` de type `Record<string, EvaluationResult>` (défaut `{}`).
-// - Calculer `currentEvaluation` (`EvaluationResult | null`) :
-//     l'évaluation enregistrée pour `currentMot.mot_id`, ou `null` s'il n'y en a pas.
-// - Calculer `evaluationSummary` (`SessionEvaluationSummary`) via `useMemo` dépendant de `evaluations` :
-//     * parcourir `Object.values(evaluations)` pour compter `correctCount` et `incorrectCount` ;
-//     * `evaluatedCount = correctCount + incorrectCount` ;
-//     * `successRate = evaluatedCount > 0 ? Math.round((correctCount / evaluatedCount) * 100) : null`.
-
 export function useLessonPlayer(lecon: LeconDetail) {
 
     const [isShuffled, setIsShuffled] = useState(false);
     const [shuffledMot, setShuffledMot] = useState<MotLecteur[]>([]);
 
     const [isReversed, setIsReversed] = useState(false);
+
+    const [isWritingMode, setIsWritingMode] = useState(false);
+    const [writtenDraft, setWrittenDraftState ] = useState("");
+    const [writtenAnswers, setWrittenAnswers] = useState<Record<string, string>>({});
+    const [isWritingTimerEnabled, setIsWritingTimerEnabled] = useState(true);
 
     const [evaluations, setEvaluations] = useState<Record<string, EvaluationResult>>({})
 
@@ -67,6 +63,11 @@ export function useLessonPlayer(lecon: LeconDetail) {
     const intervalRef = useRef<ReturnType <typeof setInterval> | null >(null);
     const waitingRemainingRef = useRef<number | null>(null);
 
+    const isWritingModeRef = useRef(isWritingMode);
+    const writtenDraftRef = useRef(writtenDraft);
+    const submitWrittenAnswerRef = useRef<() => void>(() => {})
+    const isWritingTimerEnabledRef = useRef(isWritingTimerEnabled);
+    
     const currentMot : MotLecteur | null = mots[currentIndex] ? mots[currentIndex] : null;
     const hasTranslation = utiliserTraduction && Boolean(currentMot?.mot_traduction);
 
@@ -74,6 +75,10 @@ export function useLessonPlayer(lecon: LeconDetail) {
     const effectiveReversed = hasTranslation && isReversed;
 
     const currentEvaluation : EvaluationResult | null = evaluations && currentMot ? evaluations[currentMot?.mot_id] ?? null : null; 
+
+    const canUseWritingMode = canReverse
+    const currentWrittenAnswer : string | null = currentMot ? (writtenAnswers[currentMot.mot_id] ?? null) : null
+    const isUntimedWriting = isWritingMode && !isWritingTimerEnabled && hasTranslation;
 
     const clearMedia = useCallback(
       () => {
@@ -103,12 +108,24 @@ export function useLessonPlayer(lecon: LeconDetail) {
       setWaitingRemainingMs(0)
     }, [])
 
+    
+    const setWrittenDraft = useCallback( (value: string) => {
+      writtenDraftRef.current = value;
+      setWrittenDraftState(value)
+    },[])
+
+    const resetWrittenDraft = useCallback( () => {
+      writtenDraftRef.current = "";
+      setWrittenDraftState("");
+    },[])
+
 
     const toggleShuffle = useCallback(
       () => {
         if(lecon.mots.length <= 1){return;}
         clearMedia()
         resetCountdown()
+        resetWrittenDraft()
         if (!isShuffled){
           const nextShuffledMot = shuffleArray(lecon.mots);
           setShuffledMot(nextShuffledMot);
@@ -122,7 +139,7 @@ export function useLessonPlayer(lecon: LeconDetail) {
         if(isPlaying){setPhase("playing_source")}
         else{setPhase("idle")}
       },
-      [clearMedia, resetCountdown, isShuffled, lecon.mots, isPlaying],
+      [clearMedia, resetCountdown, isShuffled, lecon.mots, isPlaying, resetWrittenDraft],
     )
 
     const toggleReverse = useCallback( () => {
@@ -130,11 +147,12 @@ export function useLessonPlayer(lecon: LeconDetail) {
         if (!canReverse){return;}
         clearMedia();
         resetCountdown();
+        resetWrittenDraft()
         setIsReversed((prev)=>(!prev))
         if(isPlaying){setPhase("playing_source");}
         else if(phase !== "completed"){setPhase("idle");}
 
-    }, [canReverse, isPlaying, clearMedia, phase, resetCountdown])
+    }, [canReverse, isPlaying, clearMedia, phase, resetCountdown, resetWrittenDraft])
 
     const evaluationSummary : SessionEvaluationSummary = useMemo( () => {
 
@@ -147,6 +165,14 @@ export function useLessonPlayer(lecon: LeconDetail) {
       return {correctCount, incorrectCount, evaluatedCount, successRate}
 
     }, [evaluations])
+
+    useEffect ( () => {
+        isWritingModeRef.current = isWritingMode
+    },[isWritingMode])
+
+    useEffect(() => {
+      isWritingTimerEnabledRef.current = isWritingTimerEnabled;
+    }, [isWritingTimerEnabled]);
 
     useEffect(() => {
         volumeRef.current = volume;
@@ -171,6 +197,7 @@ export function useLessonPlayer(lecon: LeconDetail) {
 
     const advanceToNextWord = useCallback(
       () => {
+        resetWrittenDraft()
         setCurrentIndex((prev)=> {
             if (prev + 1 < totalMots){
                 setPhase("playing_source");
@@ -181,16 +208,8 @@ export function useLessonPlayer(lecon: LeconDetail) {
             return prev;
         })
       },
-      [totalMots],
+      [totalMots, resetWrittenDraft],
     )
-
-// TODO 3 — Action `evaluateCurrentWord` (`useCallback`)
-// - Paramètre : `result: EvaluationResult`, retour `void`.
-// - Garde : ne rien faire si `!currentMot` OU `phase !== "playing_translation"`.
-// - Enregistrer l'évaluation de façon immuable :
-//     `setEvaluations((prev) => ({ ...prev, [currentMot.mot_id]: result }))`.
-// - Nettoyer l'audio et le chrono (`clearMedia()`, `resetCountdown()`).
-// - Passer directement au mot suivant via `advanceToNextWord()`.
 
     const evaluateCurrentWord = useCallback( (result: EvaluationResult) => {
 
@@ -199,6 +218,82 @@ export function useLessonPlayer(lecon: LeconDetail) {
       clearMedia(); resetCountdown();
       advanceToNextWord();  
     },[currentMot, phase, clearMedia, resetCountdown, advanceToNextWord])
+
+    const toggleWritingMode = useCallback( () => {
+
+      if(!canUseWritingMode){return;}
+
+      const next = !isWritingMode;
+      resetWrittenDraft();
+      setIsWritingMode(next)
+
+      if (phase === "waiting" && !isWritingTimerEnabled && hasTranslation){
+        if(next){
+          clearMedia()
+          resetCountdown()
+        }
+        else{
+          const totalMs = Math.max(Math.round(silenceRef.current * 1000),0)
+          waitingRemainingRef.current = totalMs;
+          setWaitingTotalMs(totalMs);
+          setWaitingRemainingMs(totalMs);
+        }
+      }
+    },[canUseWritingMode, resetWrittenDraft,hasTranslation, clearMedia, isWritingMode, isWritingTimerEnabled, phase, resetCountdown])
+
+    const submitWrittenAnswer = useCallback( (rawInput?: string) => {
+      if ((!currentMot || !hasTranslation) || (phase !== "playing_source" && phase !== "waiting") ){return;}
+      const answerText = (rawInput ?? writtenDraftRef.current).trim();
+      const expected = effectiveReversed ? currentMot.mot_source : (currentMot.mot_traduction ?? "");
+      const isCorrect = compareWrittenAnswer(answerText, expected);
+      const result : EvaluationResult = isCorrect ? "correct" : "incorrect";
+      setEvaluations((prev) => ({...prev, [currentMot.mot_id]: result}));
+      setWrittenAnswers((prev) => ({...prev, [currentMot.mot_id]: answerText}));
+      clearMedia();
+      resetCountdown();
+      setPhase("playing_translation");
+      if (!isCorrect){setIsPlaying(false);}
+    },[clearMedia, currentMot, effectiveReversed, hasTranslation, phase, resetCountdown ])
+
+    const toggleWritingTimer = useCallback( () => {
+
+      const next = !isWritingTimerEnabled;
+      setIsWritingTimerEnabled(next)
+
+      if(phase === "waiting" && isWritingMode && hasTranslation){
+        if (!next){
+          clearMedia()
+          resetCountdown();
+        } 
+        else{
+          const totalMs = Math.max(Math.round(silenceRef.current * 1000),0)
+          waitingRemainingRef.current = totalMs;
+          setWaitingTotalMs(totalMs);
+          setWaitingRemainingMs(totalMs);
+        }
+      }
+    },[clearMedia, isWritingMode,hasTranslation, isWritingTimerEnabled,phase, resetCountdown ])
+
+    useEffect( () => {
+      submitWrittenAnswerRef.current = submitWrittenAnswer
+    },[submitWrittenAnswer])
+
+    const overrideWrittenAnswer = useCallback( () => {
+      if(!currentMot || phase !== "playing_translation"){return;}
+      setEvaluations((prev) => ({...prev, [currentMot.mot_id]: "correct"}))
+      clearMedia(); resetCountdown(); resetWrittenDraft();
+      if (currentIndex + 1 < totalMots){
+        setIsPlaying(true);
+      }
+      advanceToNextWord();
+    },[advanceToNextWord, clearMedia, currentIndex, currentMot, phase, resetCountdown, resetWrittenDraft, totalMots])
+
+    const continueWrittenReview = useCallback( () => {
+      if(phase !== "playing_translation"){return;}
+      clearMedia(); resetCountdown(); resetWrittenDraft();
+      if (currentIndex + 1 < totalMots){setIsPlaying(true)}
+      advanceToNextWord();
+    },[advanceToNextWord, clearMedia, currentIndex, phase, resetCountdown, resetWrittenDraft, totalMots ])
 
     const currentMotId = currentMot?.mot_id ?? null;
     const hasAudioSource = currentMot?.a_audio_source ?? false;
@@ -226,6 +321,7 @@ export function useLessonPlayer(lecon: LeconDetail) {
         typeAudio: "source" | "traduction",
         onDone: () => void,
         fallbackMs: number
+
         ) => {
                 const hasAudio = typeAudio === "source" ? hasAudioSource : hasAudioTranslation  
                 if (!hasAudio) {
@@ -254,20 +350,31 @@ export function useLessonPlayer(lecon: LeconDetail) {
         if (phase === "playing_source"){
           playAudioFile(firstAudioType, () => {
 
-              const totalMs = Math.max(Math.round(silenceRef.current * 1000),0);
-              waitingRemainingRef.current = totalMs;
-              setWaitingTotalMs(totalMs);
-              setWaitingRemainingMs(totalMs);
-              setPhase("waiting");
+              if (isWritingModeRef.current && !isWritingTimerEnabledRef.current && hasTranslation){
+                resetCountdown();
+                setPhase("waiting");
+              }
+              else {
+                const totalMs = Math.max(Math.round(silenceRef.current * 1000),0);
+                waitingRemainingRef.current = totalMs;
+                setWaitingTotalMs(totalMs);
+                setWaitingRemainingMs(totalMs);
+                setPhase("waiting");
+              }
           },
           FALLBACK_SOURCE_MS )
 
         }else if (phase === "waiting"){
+            if (isUntimedWriting){return clearMedia}
             const initialRemaining = waitingRemainingRef.current ?? Math.max(0, Math.round(silenceRef.current * 1000));
             if (initialRemaining <= 0){
               schedule(() => {
                 resetCountdown();
-                if (hasTranslation){setPhase("playing_translation");}
+                if (hasTranslation){
+                  if(isWritingModeRef.current){
+                    submitWrittenAnswerRef.current();
+                  }else {setPhase("playing_translation");}
+                }
                 else{advanceToNextWord();}
               }, 0);
             }
@@ -282,7 +389,14 @@ export function useLessonPlayer(lecon: LeconDetail) {
                 if(nextRemaining <= 0){
                   clearMedia();
                   resetCountdown();
-                  if (hasTranslation){setPhase("playing_translation");}
+                  if (hasTranslation){
+                    if(isWritingModeRef.current){
+                      submitWrittenAnswerRef.current()
+                    }
+                    else{
+                      setPhase("playing_translation");
+                    }
+                  }               
                   else{advanceToNextWord()}
                 }
               }, COUNTDOWN_TICK_MS );
@@ -307,6 +421,7 @@ export function useLessonPlayer(lecon: LeconDetail) {
         phase,
         playbackRate,
         isPlaying,
+        isUntimedWriting,
         currentIndex,
         effectiveReversed,
     ]);
@@ -360,10 +475,11 @@ export function useLessonPlayer(lecon: LeconDetail) {
         clearMedia();
         resetCountdown();
         setCurrentIndex(index);
+        resetWrittenDraft();
         if(isPlaying){setPhase("playing_source");}
         else{setPhase("idle");}
       },
-      [totalMots, resetCountdown, clearMedia, isPlaying],
+      [totalMots, resetCountdown, clearMedia, isPlaying, resetWrittenDraft],
     )
 
     const next = useCallback(
@@ -384,11 +500,6 @@ export function useLessonPlayer(lecon: LeconDetail) {
       [currentIndex, goToIndex, phase, totalMots],
     )
 
-// TODO 4 — Réinitialisation & sortie du hook
-// - Réinitialiser `evaluations` à `{}` dans `restart()` et dans `stop()`.
-// - Exposer `evaluations`, `currentEvaluation`, `evaluationSummary` et `evaluateCurrentWord`
-//   dans l'objet retourné par `useLessonPlayer`.     
-
     const restart = useCallback(
       () => {
         if (totalMots === 0){return;}
@@ -396,11 +507,13 @@ export function useLessonPlayer(lecon: LeconDetail) {
         resetCountdown();
         setEvaluations({});
         setCurrentIndex(0);
+        resetWrittenDraft()
+        setWrittenAnswers({})
         setPhase("playing_source");
         setIsPlaying(true);
         if (isShuffled){setShuffledMot(shuffleArray(lecon.mots))}
       },
-      [clearMedia,isShuffled, lecon.mots, resetCountdown, totalMots],
+      [clearMedia,isShuffled, lecon.mots, resetCountdown, totalMots, resetWrittenDraft],
     )
 
     const stop = useCallback(
@@ -408,10 +521,12 @@ export function useLessonPlayer(lecon: LeconDetail) {
         clearMedia();
         resetCountdown();
         setEvaluations({});
+        resetWrittenDraft()
+        setWrittenAnswers({})
         setIsPlaying(false);
         setPhase("idle");
         setCurrentIndex(0);
-      },[clearMedia, resetCountdown],
+      },[clearMedia, resetCountdown, resetWrittenDraft],
     )
     
     const setVolume = useCallback(
@@ -440,17 +555,26 @@ export function useLessonPlayer(lecon: LeconDetail) {
         silenceSeconds,
         waitingTotalMs,
         waitingRemainingMs,
+        writtenDraft,
+        writtenAnswers,
+        currentWrittenAnswer,
         hasTranslation,
         isShuffled,
         isReversed,
         isTranslationVisible: phase === "playing_translation",
+        isWritingMode,
+        isWritingTimerEnabled,
         canGoPrevious: currentIndex > 0 || phase === "completed",
         canGoNext: currentIndex < totalMots - 1,
         canReverse,
+        canUseWritingMode,
         progressPercent: totalMots > 0 ? ((currentIndex + 1) / totalMots) * 100 : 0,
         evaluations,
         currentEvaluation,
         evaluationSummary,
-        play, pause, togglePlayPause, skip, goToIndex, next, previous, restart, stop, setVolume, setSilenceSeconds, evaluateCurrentWord,  toggleMute, toggleShuffle, toggleReverse
+        play, pause, togglePlayPause, skip, goToIndex, next, previous, restart, stop, setVolume, continueWrittenReview,
+        setSilenceSeconds, setWrittenDraft,submitWrittenAnswer, overrideWrittenAnswer, evaluateCurrentWord,
+        toggleMute, toggleShuffle, toggleReverse, toggleWritingMode,toggleWritingTimer
+
   };
 }

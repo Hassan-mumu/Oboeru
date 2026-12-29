@@ -7,6 +7,8 @@ from models import Lecon, Mot
 from models.apprentissage import Progression, Revision, SessionApprentissage
 from schemas.apprentissage import SessionCreate, SessionEnregistreeResponse
 
+
+
 def appliquer_sm2(progression: Progression, est_correct: bool, maintenant: datetime) -> None :
     
     if est_correct:
@@ -31,6 +33,11 @@ def appliquer_sm2(progression: Progression, est_correct: bool, maintenant: datet
         
     progression.prochaine_revision = maintenant + timedelta(days=progression.intervalle_jours)
 
+# TODO 1 — Dans `enregistrer_session_lecon` (remplacer la ligne `mode = ...`)
+# - Si `any(item.texte_saisi is not None for item in payload.revisions)` -> `mode = "ecrit"`
+# - Sinon si `payload.revisions` -> `mode = "actif"`
+# - Sinon -> `mode = "passif"`
+
 def enregistrer_session_lecon(db: Session, user_id: uuid.UUID, lecon_id: uuid.UUID, payload: SessionCreate) -> SessionEnregistreeResponse :
     
     lecon = db.query(Lecon).filter(Lecon.user_id == user_id, Lecon.lecon_id == lecon_id).first()
@@ -45,7 +52,7 @@ def enregistrer_session_lecon(db: Session, user_id: uuid.UUID, lecon_id: uuid.UU
         if len(mot_ids) != nb_mots_trouves :
             raise HTTPException(status_code=404, detail="Un ou plusieurs mots sont introuvables dans cette leçon.")
     
-    mode = "actif" if payload.revisions != [] else "passif"
+    mode = "ecrit" if any(item.texte_saisi is not None for item in payload.revisions) else "actif" if payload.revisions else "passif"
     maintenant = datetime.now(timezone.utc).replace(tzinfo=None)
     date_debut = maintenant - timedelta(seconds=payload.duree_ecoute_secondes)
     

@@ -30,13 +30,13 @@ export function LessonPlayer({ lecon, onQuit }: LessonPlayerProps) {
   const hasSavedAttemptRef = useRef(false);
   const isSavingRef = useRef(false)
 
-  const snapshotRef = useRef({leconId: lecon.lecon_id, evaluations: player.evaluations, isReversed: player.isReversed })
+  const snapshotRef = useRef({leconId: lecon.lecon_id, evaluations: player.evaluations, isReversed: player.isReversed, writtenAnswers : player.writtenAnswers })
 
   useEffect( () => {
 
-      snapshotRef.current = {leconId : lecon.lecon_id , evaluations :player.evaluations, isReversed :player.isReversed}
+      snapshotRef.current = {leconId : lecon.lecon_id , evaluations :player.evaluations, isReversed :player.isReversed, writtenAnswers : player.writtenAnswers}
       
-  }, [lecon.lecon_id, player.evaluations, player.isReversed])
+  }, [lecon.lecon_id, player.evaluations, player.isReversed, player.writtenAnswers])
 
   useEffect( () => {
     if (player.isPlaying && playStartedAtRef.current === null){
@@ -105,9 +105,11 @@ export function LessonPlayer({ lecon, onQuit }: LessonPlayerProps) {
 
     const background = options?.background ?? false;
     if (hasSavedAttemptRef.current || isSavingRef.current){return;}
-    const {leconId, evaluations, isReversed} = snapshotRef.current
+    const {leconId, evaluations, isReversed, writtenAnswers} = snapshotRef.current
     const revTab = Object.entries(evaluations)
-    const revisions = revTab.map(([mot_id, result]) => ({mot_id, est_correct : result === "correct"}) )
+    const revisions = revTab.map(([mot_id, result]) => ({
+      mot_id, est_correct : result === "correct", ...( mot_id in writtenAnswers ? { texte_saisi: writtenAnswers[mot_id]} : {} )
+    }))
     const dureeSecondes = getListeningDurationSeconds()
     if(revisions.length === 0 && dureeSecondes < MIN_PASSIVE_DURATION_SECONDS) {return;}
 
@@ -138,13 +140,7 @@ export function LessonPlayer({ lecon, onQuit }: LessonPlayerProps) {
       }
     })
 
-  },[getListeningDurationSeconds])
-
-
-// TODO 4 — Brancher les 4 déclencheurs de sauvegarde
-//
-// 1) Fin de session automatique (`useEffect` dépendant de `[player.phase, saveCurrentSession]`) :
-//    - Si `player.phase === "completed"`, appeler `saveCurrentSession()`.
+  },[getListeningDurationSeconds ])
 
   useEffect( () => {
       if(player.phase === "completed"){
@@ -221,16 +217,25 @@ export function LessonPlayer({ lecon, onQuit }: LessonPlayerProps) {
             isPlaying={player.isPlaying}
             isTranslationVisible={player.isTranslationVisible}
             isReversed={player.isReversed}
+            isWritingMode={player.isWritingMode}
+            isWritingTimerEnabled={player.isWritingTimerEnabled}
             hasTranslation={player.hasTranslation}
             totalMots={player.totalMots}
             waitingTotalMs={player.waitingTotalMs}
             waitingRemainingMs={player.waitingRemainingMs}
+            writtenDraft={player.writtenDraft}
             saveStatus={saveStatus}
             currentEvaluation={player.currentEvaluation}
+            currentWrittenAnswer={player.currentWrittenAnswer}
             evaluationSummary={player.evaluationSummary}
             onSkip={player.skip}
             onRestart={handleRestart}
             onEvaluate={player.evaluateCurrentWord}
+            onWrittenDraftChange={player.setWrittenDraft}
+            onSubmitWrittenAnswer={player.submitWrittenAnswer}
+            onOverrideWrittenAnswer={player.overrideWrittenAnswer}
+            onContinueWrittenReview={player.continueWrittenReview}
+            onToggleWritingTimer={player.toggleWritingTimer}
         />
 
         <PlayerControls
@@ -243,9 +248,11 @@ export function LessonPlayer({ lecon, onQuit }: LessonPlayerProps) {
             canGoPrevious={player.canGoPrevious}
             canGoNext={player.canGoNext}
             canReverse={player.canReverse}
+            canUseWritingMode={player.canUseWritingMode}
             progressPercent={player.progressPercent}
             isFullscreen={isFullscreen}
             isShuffled={player.isShuffled}
+            isWritingMode={player.isWritingMode}
             isReversed={player.isReversed}
             onTogglePlayPause={player.togglePlayPause}
             onPrevious={player.previous}
@@ -257,6 +264,7 @@ export function LessonPlayer({ lecon, onQuit }: LessonPlayerProps) {
             onToggleFullscreen={toggleFullscreen}
             onToggleShuffle={player.toggleShuffle}
             onToggleReverse={player.toggleReverse}
+            onToggleWritingMode={player.toggleWritingMode}
         />
       </div>
     </div>

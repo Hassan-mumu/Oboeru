@@ -13,16 +13,26 @@ export interface PlayerStageProps {
   isPlaying: boolean;
   isTranslationVisible: boolean;
   isReversed: boolean;
+  isWritingMode: boolean;
+  isWritingTimerEnabled: boolean;
   hasTranslation: boolean;
   totalMots: number;
   waitingTotalMs: number;
   saveStatus: SessionSaveStatus;
+  writtenDraft: string;
   waitingRemainingMs: number;
   currentEvaluation : (EvaluationResult | null);
+  currentWrittenAnswer: string | null;
   evaluationSummary: SessionEvaluationSummary;
   onSkip: () => void;
   onRestart: () => void;
   onEvaluate: (result: EvaluationResult) => void
+  onWrittenDraftChange: (value: string) => void;
+  onSubmitWrittenAnswer: () => void;
+  onOverrideWrittenAnswer: () => void;
+  onContinueWrittenReview: () => void;
+  onToggleWritingTimer: () => void;
+
 }
 
 export interface PlayerControlsProps {
@@ -35,10 +45,12 @@ export interface PlayerControlsProps {
   canGoPrevious: boolean;
   canGoNext: boolean;
   canReverse: boolean;
+  canUseWritingMode: boolean;
   progressPercent: number;
   isFullscreen: boolean;
   isShuffled: boolean;
   isReversed: boolean;
+  isWritingMode: boolean;
   onTogglePlayPause: () => void;
   onPrevious: () => void;
   onNext: () => void;
@@ -49,6 +61,8 @@ export interface PlayerControlsProps {
   onToggleFullscreen: () => void;
   onToggleShuffle: () => void;
   onToggleReverse: () => void;
+  onToggleWritingMode: () => void;
+
 }
 
 export interface CountdownTimerProps {
