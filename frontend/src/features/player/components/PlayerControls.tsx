@@ -14,6 +14,7 @@ import {
   Volume2,
   VolumeX,
   X,
+  Keyboard,
 } from "lucide-react";
 import { PlayerControlsProps } from "@/src/types/player";
 
@@ -26,10 +27,12 @@ export function PlayerControls({
   canGoPrevious,
   canGoNext,
   canReverse,
+  canUseWritingMode,
   progressPercent,
   isFullscreen,
   isShuffled,
   isReversed,
+  isWritingMode,
   silenceSeconds,
   onTogglePlayPause,
   onPrevious,
@@ -41,6 +44,7 @@ export function PlayerControls({
   onToggleFullscreen,
   onToggleShuffle,
   onToggleReverse,
+  onToggleWritingMode,
 }: PlayerControlsProps) {
   const displayedMotNumber = totalMots === 0 ? 0 : currentIndex + 1;
   const effectiveVolume = isMuted ? 0 : volume;
@@ -242,6 +246,30 @@ export function PlayerControls({
             }`}
           >
             <ArrowLeftRight className="h-4 w-4" aria-hidden="true" />
+          </button>
+
+          <button
+            type="button"
+            onClick={onToggleWritingMode}
+            disabled={!canUseWritingMode}
+            aria-pressed={isWritingMode}
+            aria-label={
+              isWritingMode
+                ? "Désactiver le mode écrit"
+                : "Activer le mode écrit"
+            }
+            title={
+              !canUseWritingMode
+                ? "Mode écrit indisponible sans traduction"
+                : isWritingMode
+                  ? "Mode écrit activé"
+                  : "Activer le mode écrit (saisie au clavier)"
+            }
+            className={`flex h-9 w-9 items-center justify-center rounded-full transition hover:bg-white/15 disabled:cursor-not-allowed disabled:opacity-40 ${
+              isWritingMode ? "bg-white/20 text-emerald-400" : "text-white"
+            }`}
+          >
+            <Keyboard className="h-4 w-4" aria-hidden="true" />
           </button>
         </div>
 
