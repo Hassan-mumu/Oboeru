@@ -22,17 +22,15 @@ export async function startGeneration(payload: GenerationPayload): Promise<{ tas
 }
 
 export function getProgressionUrl(taskId: string): string {
-    return `${API_BASE_URL}/api/progression/${taskId}`
+    return `${API_BASE_URL}/api/progression${taskId}`
 }
 
 export function getDownloadUrl(taskId: string): string {
-    return `${API_BASE_URL}/api/telecharger/${taskId}`
+    return `${API_BASE_URL}/api/telecharger${taskId}`
 }
 
 export function getPreviewAudioUrl(voix: string, partie: "source" | "traduction"): string {
-  // TODO : construire et retourner `${API_BASE_URL}/test-tts/?voix=...&partie=...`
-  // (indice : tu peux utiliser URLSearchParams comme dans getMesLecons)
 
-  const url  = `${API_BASE_URL}/api/test-tts/?voix=${voix}&partie=${partie}`
+  const url  = `${API_BASE_URL}/api/test-tts?voix=${voix}&partie=${partie}`
   return url
 }

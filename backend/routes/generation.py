@@ -120,7 +120,7 @@ async def tester_voix(voix: str = "nova", partie: str = "source" ):
     return response
 
 
-@router.post("/generer-lecon/")
+@router.post("/generer-lecon")
 async def api_generer_lecon(payload: GenerationPayload,
                             background_tasks: BackgroundTasks,
                             current_user: Optional[Utilisateur] = Depends(get_current_user_optional) ):
