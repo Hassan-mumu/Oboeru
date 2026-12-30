@@ -22,11 +22,11 @@ export async function startGeneration(payload: GenerationPayload): Promise<{ tas
 }
 
 export function getProgressionUrl(taskId: string): string {
-    return `${API_BASE_URL}/api/progression${taskId}`
+    return `${API_BASE_URL}/api/progression/${taskId}`
 }
 
 export function getDownloadUrl(taskId: string): string {
-    return `${API_BASE_URL}/api/telecharger${taskId}`
+    return `${API_BASE_URL}/api/telecharger/${taskId}`
 }
 
 export function getPreviewAudioUrl(voix: string, partie: "source" | "traduction"): string {
