@@ -1,10 +1,10 @@
 import {GenerationPayload} from "@/src/types/generation"
 
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
+const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
 
 export async function startGeneration(payload: GenerationPayload): Promise<{ task_id: string }> {
 
-    const response = await fetch(`${API_BASE_URL}/api/generer-lecon/`,{
+    const response = await fetch(`${API_BASE_URL}/api/generer-lecon`,{
         method: "POST",
         headers: {"Content-Type": "application/json"},
         credentials: "include",
@@ -30,9 +30,7 @@ export function getDownloadUrl(taskId: string): string {
 }
 
 export function getPreviewAudioUrl(voix: string, partie: "source" | "traduction"): string {
-  // TODO : construire et retourner `${API_BASE_URL}/test-tts/?voix=...&partie=...`
-  // (indice : tu peux utiliser URLSearchParams comme dans getMesLecons)
 
-  const url  = `${API_BASE_URL}/test-tts/?voix=${voix}&partie=${partie}`
+  const url  = `${API_BASE_URL}/api/test-tts?voix=${voix}&partie=${partie}`
   return url
 }

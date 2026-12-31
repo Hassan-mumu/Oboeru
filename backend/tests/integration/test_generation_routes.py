@@ -114,7 +114,7 @@ def test_tester_voix_succes_parametres_par_defaut(client, fake_mp3_bytes):
         "routes.generation.generer_audio_mot",
         side_effect=_creer_mock_tts(fake_mp3_bytes),
     ) as mock_tts:
-        res = client.get("/test-tts/")
+        res = client.get("/api/test-tts")
 
     assert res.status_code == 200
     assert res.headers["content-type"].startswith("audio/mpeg")
@@ -134,9 +134,9 @@ def test_tester_voix_succes_partie_traduction_et_cache_disque(client, fake_mp3_b
         side_effect=_creer_mock_tts(fake_mp3_bytes),
     ) as mock_tts:
         # 1er appel : génère le fichier dans audio/previews/
-        res1 = client.get("/test-tts/", params={"voix": "onyx", "partie": "traduction"})
+        res1 = client.get("/api/test-tts", params={"voix": "onyx", "partie": "traduction"})
         # 2e appel identique : servi depuis le cache sans rappeler le TTS
-        res2 = client.get("/test-tts/", params={"voix": "onyx", "partie": "traduction"})
+        res2 = client.get("/api/test-tts", params={"voix": "onyx", "partie": "traduction"})
 
     assert res1.status_code == 200
     assert res2.status_code == 200
@@ -152,11 +152,11 @@ def test_tester_voix_succes_partie_traduction_et_cache_disque(client, fake_mp3_b
 
 
 def test_tester_voix_parametres_invalides_renvoie_400(client):
-    res_voix = client.get("/test-tts/", params={"voix": "inconnue", "partie": "source"})
+    res_voix = client.get("/api/test-tts", params={"voix": "inconnue", "partie": "source"})
     assert res_voix.status_code == 400
     assert res_voix.json()["detail"] == "Voix non supportée."
 
-    res_partie = client.get("/test-tts/", params={"voix": "nova", "partie": "autre"})
+    res_partie = client.get("/api/test-tts", params={"voix": "nova", "partie": "autre"})
     assert res_partie.status_code == 400
     assert res_partie.json()["detail"] == "Partie d'aperçu invalide."
 
@@ -166,7 +166,7 @@ def test_tester_voix_echec_tts_renvoie_500(client):
         "routes.generation.generer_audio_mot",
         return_value={"succes": False, "erreur": "Clé API OpenAI invalide"},
     ):
-        res = client.get("/test-tts/", params={"voix": "alloy"})
+        res = client.get("/api/test-tts", params={"voix": "alloy"})
 
     assert res.status_code == 500
     assert res.json()["detail"] == "Clé API OpenAI invalide"

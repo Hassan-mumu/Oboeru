@@ -1,0 +1,13 @@
+# - Dans `frontend/.dockerignore` : exclure `node_modules`, `.next`, `.env`, `.env.*`, `coverage`.
+
+node_modules
+.next
+.env
+.env*
+.env.*
+coverage
+ANGENTS.md
+CLAUDE.md
+README.md
+Dockerfile
+.dockerignore

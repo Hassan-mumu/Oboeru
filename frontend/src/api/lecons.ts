@@ -1,7 +1,7 @@
 import { LeconResume, FiltresLecons, LeconDetail } from "@/src/types/lecons";
 import { SaveSessionPayload, SessionEnregistreeResponse } from "../types/player";
 
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
+const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
 
 export async function getMesLecons(filtres?: FiltresLecons) : Promise<LeconResume[]> {
     

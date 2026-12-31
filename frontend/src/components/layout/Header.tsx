@@ -17,7 +17,7 @@ import { getUserDisplayName } from "@/src/utils/user";
 const NAV_ITEMS = [
   { label: "Nouveau Projet", href: "/", icon: PlusCircle },
   { label: "Mes Médias", href: "/mes-medias", icon: ImageIcon },
-  { label: "Statistiques Sommeil", href: "/statistiques", icon: Moon },
+  { label: "Statistiques", href: "/statistiques", icon: Moon },
 ];
 
 const getHeaderTabClass = (isActive: boolean) =>

@@ -16,9 +16,11 @@ Base.metadata.create_all(bind=engine)
 
 app = FastAPI(title="API Oboeru", version="1.0.0")
 
-origines_autorisees = [
-    os.getenv("FRONTEND_URL"),
-]
+raw_origines = os.getenv("FRONTEND_URL", "")
+origines_autorisees = [url.strip() for url in raw_origines.split(",") if url.strip() ]
+origines_autorisees = origines_autorisees if origines_autorisees else ["http://localhost:3000"]
+
+
 
 app.add_middleware(
     CORSMiddleware,
@@ -27,6 +29,11 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+@app.get("/api/health", tags=["Système"])
+def test_api() :
+    return  {"status" : "ok"}
+
 
 # Branchement des routes par domaine
 app.include_router(importation_router)
